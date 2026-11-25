@@ -79,7 +79,7 @@ at_ms 与 file 二选一，1–6 张。封面必须为 210×210 RGB/RGBA PNG、�
 
 Windows x64 的已打包 `wamrc.exe` 还需要 Microsoft Visual C++ v14 x64 运行库（14.51或以上）；可安装[微软最新运行库](https://learn.microsoft.com/zh-CN/cpp/windows/latest-supported-vc-redist)。已打包桌面 runner 使用静态CRT。
 
-需要 Python 3.10+，以及可生成 wasm32 的 Clang 或 Zig 0.13.0。安装 `requirements.txt`（打包用 cryptography，PNG 用 Pillow）；用 `--cc` 或 `TINYRT_CC` 指定编译器。AI 与人都可以从 [AGENTS.md](AGENTS.md) 开始，各导入函数的签名、权限、调用阶段、限额和错误处理见 [API 参考](docs/api.md)。
+需要 Python 3.10+，以及可生成 wasm32 的 Clang 或 Zig 0.13.0。安装 `requirements.txt`（打包用 cryptography，PNG 和字库用 Pillow，字库还需要 fonttools）；用 `--cc` 或 `TINYRT_CC` 指定编译器。AI 与人都可以从 [AGENTS.md](AGENTS.md) 开始，各导入函数的签名、权限、调用阶段、限额和错误处理见 [API 参考](docs/api.md)。
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -163,21 +163,46 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 | 字段 | 约束 |
 |---|---|
 | `app_id` | 1..31 字节 ASCII `[a-z0-9._-]` |
-| `title` | 1..63 字节严格 UTF-8，不含 NUL |
+| `title` | 1..63 字节严格 UTF-8，不含 NUL，英文与默认应用显示名 |
+| `titles` | 可选。应用大厅的 `zh`、`ja`、`ko` 显示名，使用后最低 Level 为 5。 |
 | `version` | 1..4294967295 的整数；同 ID 的不同包会直接替换旧包并保留存档，设备不要求递增，上架要递增 |
 | `abi_version` | 当前只能为 1 |
 | `permissions` | 位掩码。DRAW=1、INPUT=2、STORAGE=4、CLOCK=8、AUDIO=16、HAPTIC=32、MIC=64、SENSOR=128、SYSTEM=256、ACCESSORY=512。 |
-| `min_api_level` | 可选。SDK 取此值和导入、权限要求的最高 Level，基线为 1。 |
+| `min_api_level` | 可选。SDK 取此值和导入、权限、字库及翻译要求的最高 Level，基线为 1。 |
 | `graphics` | 可选。immediate、raster 或 framebuffer，默认 immediate。 |
-| `memory_pages` | Level 1–3 为 1..16，Level 4 为 1..20。每页为 64 KiB。 |
-| `budget` | 解释器每回调的指令预算。Level 1–3 为 1..100000，Level 4 为 1..125000。S31 AOT 使用时间守卫。 |
+| `memory_pages` | Level 1–3 为 1..16，Level 4–5 为 1..20。每页为 64 KiB。 |
+| `budget` | 解释器每回调的指令预算。Level 1–3 为 1..100000，Level 4–5 为 1..125000。S31 AOT 使用时间守卫。 |
 | `sources` | 1..64 个不重复的本地 `.c` 相对路径 |
 | `assets` | 可选：资源文件的相对路径、按顺序转换的 PNG/WAV 列表，或 null |
+| `font` | 可选。用应用目录内的 TTF/OTF 生成自带字库。 |
 | `defines` | 可选：最多 32 个 C 标识符到整数的映射，值为 -2147483648..4294967295 |
 
 当前只支持section包格式1；应用`version`整数与平台版本独立。
 
-拒绝未知字段、重复 JSON 键、用 bool/小数代替整数、越界值和逃出应用目录的路径。编译器按代码和 16 KiB 栈选择初始内存，最大内存受清单限制。完整包没有单独的单包上限，资源计入总长；`pack` 只做 16 MiB 格式检查，安装时以目标宿主 HELLO 公布的包库数据区为准（S31 V2 为 3960 KiB）。更新同一应用需要再有一段同样大小的连续空闲区，超过数据区一半的包需先卸载再安装。使用扩展配额时须在清单填写 `"min_api_level": 4`。宿主另行检查运行时总内存。
+拒绝未知字段、重复 JSON 键、用 bool/小数代替整数、越界值和逃出应用目录的路径。编译器按代码和 16 KiB 栈选择初始内存，最大内存受清单限制。完整包没有单独的单包上限，资源计入总长；`pack` 只做 16 MiB 格式检查，安装时以目标宿主 HELLO 公布的包库数据区为准（S31 V2 为 3960 KiB）。更新同一应用需要再有一段同样大小的连续空闲区，超过数据区一半的包需先卸载再安装。使用 Level 4 扩展配额时须声明 `"min_api_level": 4` 或更高。宿主另行检查运行时总内存。
+
+### 中文与多语言（Level 5）
+
+应用大厅名称可用 `"titles": {"zh": "水流模拟器"}` 提供翻译。当前系统语言无对应译文时显示 `title`。每个译文最多 63 个 UTF-8 字节，至少一项非空。该字段不改变应用 ID。
+
+```json
+"font": {
+  "source": "fonts/NotoSansSC-Medium.ttf",
+  "sizes": [24],
+  "chars_file": "chars.txt",
+  "license": "fonts/OFL.txt"
+}
+```
+
+`source` 是应用目录内固定版本的 TTF/OTF。选择许可允许随应用分发的字体，并保留许可原文。收字范围包含源码中的非 ASCII 字符串字面量、`i18n/strings.csv`、可选的 UTF-8 `chars_file` 和可打印 ASCII。动态文本所需的字在 `chars_file` 补齐。`sizes` 可选 18、24、36、48 中的一个或多个。字库总长上限 512 KiB，建议优先按应用实际文字为单个字号生成。SDK 会报告每个字号的字形数量、位图大小和源字体中缺失的字符。发布时 `license` 为必填，SDK 将许可附入 `LICENSES.md`。
+
+应用可在 `i18n/strings.csv` 提供 `key,en,zh,ja,ko` 五列。构建时生成 `tinyrt_strings.h`，在源码包含后用 `tr(STR_HELLO)` 读取 `hello` 的当前系统语言文案，缺少的翻译回退到英语。应用也可以直接读取 `tinyrt_sys_info_v5_t`。字库和翻译表会自动提高包级别到 Level 5。
+
+Level 5 可在文本框的对齐字段加入 `TINYRT_TEXT_WRAP`，并用 `text_measure` 取得宽、高和行数。仅使用换行时在 `app.json` 显式声明 `"min_api_level": 5`。Level 5 也支持 8 KiB 单块存档，具体返回值见 [API 参考](docs/api.md)。
+
+Windows 自带的 Level 5 runner 支持用 `run <应用目录> --locale zh` 预览语言和包内字形。使用另行构建的 runner 时传入 `--runner <路径>`。桌面排版与设备可能有差异，`text_measure` 在无宿主回调的 runner 上返回 −2。
+
+### 图像和音频资源
 
 字符串形式的 `assets` 原样打包文件。列表形式按顺序拼接图像和声音，例如：
 
@@ -230,7 +255,7 @@ python tools/ble_install.py --address AA:BB:CC:DD:EE:FF info examples/flappy/bui
 
 `storage` 输出实际包字节、4 KiB 对齐占用、总空闲、最大连续空闲、健康和隔离总数及容量限制；总空闲不保证能暂存同样大小的连续更新。传输中返回 BUSY。generation 在 JSON 中是精确的 16 位十六进制字符串，表示 wire 小端 u64 的数值，来源与分页 token 相同。BSP RAM 有效位未设置时，六项 internal/external RAM 指标输出 null；runtime heap 的 limit/used/peak 独立有效，始终校验 used≤peak≤limit。
 
-`info` 仅查询已验证健康应用。包路径使用该文件的完整身份和大小；`--app-id` 先解析健康目录的当前完整身份，再发 APP_INFO。返回 title、key_id、ABI、permissions、memory_pages、instruction_budget、wasm_size、assets_size 和完整身份，可供网站/手机对照应用目录。标题和 ID 本身不证明“官方”；来源由发布平台的 app_id 归属保证，设备不校验。客户端严格检查 STORAGE 92 字节与 APP_INFO 248 字节布局、schema/保留位、容量关系、身份匹配与 UTF-8，未知能力或畸形回复直接失败。Python 对应 API 为 `storage_info(link)` 和 `app_info(link, identity68_or_info72)`。
+`info` 仅查询已验证健康应用。包路径使用该文件的完整身份和大小；`--app-id` 先解析健康目录的当前完整身份，再发 APP_INFO。返回 title、key_id、ABI、permissions、memory_pages、instruction_budget、wasm_size、assets_size 和完整身份，可供网站/手机对照应用目录。标题和 ID 本身不证明“官方”；来源由发布平台的 app_id 归属保证，设备不校验。客户端严格检查 STORAGE 92 字节与 APP_INFO schema 1（248 字节）或 schema 2（252 字节）布局、schema/保留位、容量关系、身份匹配与 UTF-8，未知能力或畸形回复直接失败。Python 对应 API 为 `storage_info(link)` 和 `app_info(link, identity68_or_info72)`。带字库或本地化名称的包使用 schema 2，并返回 `font_size` 与 `titles_size`。可用 `info --font-details` 显式请求此布局。
 
 设备靠 BLE 配对和屏幕确认决定谁能安装。同一 app_id 的新包会替换旧包并沿用存档，所以社区发布时 app_id 归属由网站保证。
 

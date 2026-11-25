@@ -56,7 +56,8 @@ def policies(abi):
         quotas = abi["quotas"]
         old, new = quotas["level_1_to_3"], quotas["level_4"]
         def levels(field):
-            return f"Level 1–3: {old[field]}, Level 4: {new[field]}"
+            new_levels = f"4–{abi['api_level']}" if abi["api_level"] > 4 else "4"
+            return f"Level 1–3: {old[field]}, Level {new_levels}: {new[field]}"
         add("draw_clear", "render", "RGB24, 命令数/帧 / commands per frame — " + levels("commands"))
         add("draw_text", "render", "UTF-8 字节上限 / max bytes — " + levels("text_bytes"))
         add("draw_text_box", "render", f"font_px ∈ {g['text_box_font_px']}, align 0–2, UTF-8 字节上限 / max bytes — " + levels("text_bytes"))
@@ -115,6 +116,9 @@ def render():
         if name == "sys_info" and "quotas" in abi:
             out.extend(["", "长度 36–51 字节时写入原有九个字段。至少 52 字节时另写本应用等级的文本字节、图片数、命令数与 KV 槽数上限。",
                         "至少 56 字节时另写本次会话丢弃的日志条数。Use `tinyrt_sys_info_t`, `tinyrt_sys_info_v4_t` or `tinyrt_sys_info_diagnostics_t` for the 36-, 52- or 56-byte layout."])
+            if abi["api_level"] >= 5:
+                out.extend(["", "Level 5 应用可传入 68 字节的 `tinyrt_sys_info_v5_t`，新增系统语言、音量百分比与充电标记。"
+                            "Use a 68-byte `tinyrt_sys_info_v5_t` on Level 5 to read locale, volume percentage and charging."])
     return "\n".join(out) + "\n"
 
 

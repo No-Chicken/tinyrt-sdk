@@ -34,8 +34,8 @@ class SDKTests(unittest.TestCase):
         return path
 
     def cli(self, *args, success=True):
-        result = subprocess.run([sys.executable, str(ROOT/'tools/tinyrt.py'), *map(str,args)],
-                                capture_output=True, text=True, cwd=self.project)
+        result = subprocess.run([sys.executable, '-X', 'utf8', str(ROOT/'tools/tinyrt.py'), *map(str,args)],
+                                capture_output=True, encoding='utf-8', cwd=self.project)
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
         return result
 
@@ -75,7 +75,7 @@ class SDKTests(unittest.TestCase):
     def test_new_excludes_template_build_outputs(self):
         isolated = self.project / 'sdk'
         (isolated / 'tools').mkdir(parents=True)
-        for name in ('tinyrt.py', 'package.py'):
+        for name in ('tinyrt.py', 'package.py', 'font_pack.py'):
             shutil.copyfile(ROOT / 'tools' / name, isolated / 'tools' / name)
         shutil.copytree(ROOT / 'contracts', isolated / 'contracts')
         shutil.copyfile(ROOT / 'VERSION', isolated / 'VERSION')
@@ -86,8 +86,8 @@ class SDKTests(unittest.TestCase):
             (template / name).mkdir()
             (template / name / 'stale.txt').write_text('generated output', encoding='utf-8')
         project = self.project / 'clean-app'
-        result = subprocess.run([sys.executable, str(isolated / 'tools/tinyrt.py'),
-                                 'new', str(project)], capture_output=True, text=True)
+        result = subprocess.run([sys.executable, '-X', 'utf8', str(isolated / 'tools/tinyrt.py'),
+                                 'new', str(project)], capture_output=True, encoding='utf-8')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue((project / 'main.c').is_file())
         for name in ('build', 'release', 'zig-cache', '__pycache__'):
@@ -101,9 +101,9 @@ class SDKTests(unittest.TestCase):
             shutil.copytree(ROOT/part,isolated/part,ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copyfile(ROOT/'VERSION',isolated/'VERSION')
         project=self.project/'app'
-        command=[sys.executable,str(isolated/'tools/tinyrt.py')]
+        command=[sys.executable,'-X','utf8',str(isolated/'tools/tinyrt.py')]
         def run(*args):
-            p=subprocess.run(command+list(map(str,args)),capture_output=True,text=True,cwd=self.project)
+            p=subprocess.run(command+list(map(str,args)),capture_output=True,encoding='utf-8',cwd=self.project)
             self.assertEqual(p.returncode,0,p.stdout+p.stderr)
             return json.loads(p.stdout)
         run('new',project,'--app-id','demo.standalone')

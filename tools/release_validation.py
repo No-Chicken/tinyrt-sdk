@@ -99,6 +99,12 @@ def inspect_package(raw):
     metadata = file_record('package.trpkg', raw, format_version=info['format_version'],
                            abi_version=abi, permissions=permissions, memory_pages=pages,
                            budget=budget, key_id=actual_key)
+    if info['min_api_level'] >= 5:
+        metadata['min_api_level'] = info['min_api_level']
+    if 'font' in info:
+        metadata['font'] = info['font']
+    if 'titles' in info:
+        metadata['titles'] = info['titles']
     aot = info['aot']
     requirements = dict(core_contract_revision=core_contract_revision(),
                         imports=package.wasm_imports(parts[1], permissions),

@@ -16,9 +16,11 @@ import subprocess
 import sys
 import tempfile
 
+import font_pack
+
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {'app_id','title','version','abi_version','permissions','memory_pages','budget','sources'}
-OPTIONAL = {'assets','defines','cover','graphics','min_api_level'}
+OPTIONAL = {'assets','defines','cover','font','graphics','min_api_level','titles'}
 
 
 def integer(value, low, high, name):
@@ -47,6 +49,11 @@ def local_file(root, name):
     if not target.is_relative_to(root.resolve()) or not target.is_file():
         raise ValueError(f'manifest file must exist inside the app directory: {name}')
     return target
+
+
+def translation_file(root):
+    path = root / 'i18n' / 'strings.csv'
+    return local_file(root, 'i18n/strings.csv') if path.exists() else None
 
 
 def asset_inputs(root, spec):
@@ -79,7 +86,12 @@ def load_manifest(path):
                          ('memory_pages',1,0xffffffff),('budget',1,0xffffffff)]:
         integer(value[key],low,high,key)
     integer(value.get('min_api_level',1),1,0xffffffff,'min_api_level')
+    if translation_file(path.parent):
+        value['min_api_level'] = max(value.get('min_api_level', 1), 5)
     import package
+    if 'titles' in value:
+        package.encode_titles(value['titles'])
+        value['min_api_level'] = max(value.get('min_api_level', 1), 5)
     package.validate_quotas(value['memory_pages'], value['budget'], value.get('min_api_level',1))
     known_permissions=sum(item['value'] for item in package.abi_contract()['permissions'].values())
     if value['permissions'] & ~known_permissions: raise ValueError('unknown permission bits')
@@ -93,6 +105,9 @@ def load_manifest(path):
         resolved.append(item)
     asset_inputs(path.parent,value.get('assets'))
     if value.get('cover') is not None: local_file(path.parent,value['cover'])
+    if 'font' in value:
+        if value['font'] is None: raise ValueError('font must be an object')
+        font_pack.font_paths(path.parent, value['font'], sources, local_file)
     if value.get('graphics','immediate') not in ('immediate','raster','framebuffer'):
         raise ValueError('unsupported graphics requirement; use immediate, raster or framebuffer')
     defines=value.get('defines',{})
@@ -200,7 +215,8 @@ def build(path,cc=None,output=None):
     sources=[local_file(path.parent,name) for name in m['sources']]
     assets=resource_file(path.parent,m.get('assets'))
     cover=local_file(path.parent,m['cover']) if m.get('cover') is not None else None
-    output=protect_output(output or path.parent/'build'/(m['app_id']+'.wasm'),[path,*sources,assets,cover],'.wasm',b'\0asm\x01\0\0\0')
+    translations=translation_file(path.parent)
+    output=protect_output(output or path.parent/'build'/(m['app_id']+'.wasm'),[path,*sources,assets,cover,translations],'.wasm',b'\0asm\x01\0\0\0')
     output.parent.mkdir(parents=True,exist_ok=True)
     command=([cc,'cc','-target','wasm32-freestanding'] if Path(cc).stem.lower()=='zig'
              else [cc,'--target=wasm32-unknown-unknown'])
@@ -217,6 +233,11 @@ def build(path,cc=None,output=None):
     env=os.environ.copy();env.setdefault('ZIG_GLOBAL_CACHE_DIR',str(output.parent/'zig-cache'))
     with tempfile.TemporaryDirectory(prefix='tinyrt-build-',dir=output.parent) as temp:
         compiled=Path(temp)/'app.wasm'
+        if translations:
+            import locale_strings
+            strings=locale_strings.header(font_pack.read_limited(translations,1024*1024))
+            (Path(temp)/'tinyrt_strings.h').write_text(strings,encoding='ascii',newline='\n')
+            command += ['-I',temp]
         subprocess.run(command+list(map(str,sources))+['-o',str(compiled)],check=True,env=env)
         compiled_bytes=compiled.read_bytes();check_graphics_imports(compiled_bytes)
         write_atomic(output,compiled_bytes)
@@ -236,6 +257,7 @@ def main(argv=None):
     preview_cmd.add_argument('app',type=Path);preview_cmd.add_argument('--events',type=Path)
     preview_cmd.add_argument('--frames',default='0,330');preview_cmd.add_argument('--output',type=Path)
     preview_cmd.add_argument('--runner',type=Path)
+    preview_cmd.add_argument('--locale',choices=('en','zh','ja','ko'),help='preview system language on a Level 5 runner')
     preview_cmd.add_argument('--mic',type=Path,help='16 kHz mono PCM16 WAV for microphone input')
     preview_cmd.add_argument('--step-ms',type=int,help='explicit fixed CLOCK injection; default honors guest clock_interval')
     pack=commands.add_parser('pack',help='package a built app; compiles AOT for the target by default')
@@ -303,7 +325,7 @@ def main(argv=None):
         elif args.command=='build':result=build(args.app,args.cc,args.output)
         elif args.command=='run':
             import preview
-            result=preview.run(args.app,args.events,args.frames,args.output,args.runner,args.step_ms,args.mic)
+            result=preview.run(args.app,args.events,args.frames,args.output,args.runner,args.step_ms,args.mic,args.locale)
         elif args.command=='release':
             import release_bundle
             result=release_bundle.make_release(args)
@@ -318,6 +340,8 @@ def main(argv=None):
                 assets=resource_file(path.parent,m.get('assets'))
                 cover=local_file(path.parent,m['cover']) if m.get('cover') is not None else None
                 inputs=[path,wasm,assets,cover,*[local_file(path.parent,s) for s in m['sources']]]
+                font_paths = font_pack.font_paths(path.parent, m.get('font'), m['sources'], local_file)
+                inputs.extend(font_pack.all_input_paths(font_paths))
                 output=protect_output(args.output or path.parent/'build'/(m['app_id']+'.trpkg'),inputs,'.trpkg',b'TRPKG001')
                 if not args.wasm_only:
                     import aot
@@ -325,12 +349,17 @@ def main(argv=None):
                     print(json.dumps(result,sort_keys=True));return 0
                 print('警告：S31 设备无法运行此 Wasm 诊断包。',file=sys.stderr)
                 if args.wamrc:raise ValueError('--wamrc cannot be combined with --wasm-only')
+                font, missing = font_pack.encode(m['font'], font_paths, font_pack.snapshot_inputs(font_paths)) if font_paths else (None, [])
                 data=package.build_package(raw_wasm,package.read_bounded(assets) if assets else b'',
+                    font=font, titles=m.get('titles'),
                     cover=package.read_cover_png(cover) if cover else None,
                     **package_metadata(m))
                 write_atomic(output,data)
-                result={'abi':package.validate_envelope(data)['abi'],'package':str(output),'app_id':m['app_id'],'package_size':len(data),
+                info=package.validate_envelope(data)
+                result={'abi':info['abi'],'package':str(output),'app_id':m['app_id'],'package_size':len(data),
                         'sha256':hashlib.sha256(data).hexdigest()}
+                if font is not None:
+                    result.update(font=info['font'], missing_font_codepoints=missing)
             else:
                 data=package.read_bounded(args.package);result=package.validate_envelope(data)
                 if args.rebuild_aot:

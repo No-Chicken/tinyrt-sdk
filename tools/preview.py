@@ -7,6 +7,7 @@ import platform
 from pathlib import Path
 import subprocess
 
+import font_pack
 import tinyrt
 import package
 
@@ -75,7 +76,100 @@ def protect_artifact(path,inputs,kind):
     return path
 
 
-def raster(frame):
+
+def preview_faces(raw):
+    from struct import unpack_from
+    faces = {}
+    for index in range(font_pack.HEADER.unpack_from(raw)[4]):
+        px, height, baseline, _, count, unicode, glyph, *_ = font_pack.FACE.unpack_from(
+            raw, font_pack.HEADER.size + index * font_pack.FACE.size)
+        glyphs = {
+            unpack_from("<I", raw, unicode + 4 * i)[0]:
+            font_pack.GLYPH.unpack_from(raw, glyph + font_pack.GLYPH.size * i)
+            for i in range(count)
+        }
+        faces[px] = (height, baseline, glyphs)
+    return faces
+
+
+def wrapped_lines(text, width, advance):
+    lines = []
+    for paragraph in text.split("\n"):
+        start = 0
+        while start < len(paragraph):
+            end = start
+            split = start
+            used = 0
+            while end < len(paragraph):
+                size = advance(paragraph[end])
+                if end > start and used + size > width:
+                    break
+                used += size
+                end += 1
+                if paragraph[end - 1].isspace():
+                    split = end
+            if end < len(paragraph) and split > start:
+                end = split
+            lines.append(paragraph[start:end].rstrip())
+            start = end
+        if not paragraph:
+            lines.append("")
+    return lines
+
+
+def render_level5_text(canvas, command, color, system, bundled, faces):
+    from PIL import Image, ImageDraw
+    x, y, w, h = (command[key] for key in ("x", "y", "w", "h"))
+    boxed = command["kind"] == 6
+    flags = command["align"] if boxed else 0
+    px = command["font_px"] if boxed else 24
+    if faces:
+        height, descent, glyphs = faces[min(faces, key=lambda candidate: (abs(candidate - px), candidate))]
+    else:
+        ascent, descent = system.getmetrics()
+        height, glyphs = ascent + descent, {}
+
+    def advance(char):
+        glyph = glyphs.get(ord(char))
+        return glyph[1] / 16 if glyph is not None else system.getlength(char)
+
+    if boxed:
+        region = canvas.crop((x, y, x + w, y + h))
+    else:
+        region = canvas
+    draw = ImageDraw.Draw(region)
+    lines = wrapped_lines(command["text"], w, advance) if flags & 0x10 else [command["text"]]
+    for index, line in enumerate(lines):
+        offset = sum(map(advance, line))
+        align = flags & 3
+        pen = (w - offset) / 2 if align == 1 else w - offset if align == 2 else 0
+        baseline = (height - descent) + index * height
+        if boxed and not flags & 0x10:
+            baseline += (h - height) // 2
+        if boxed and baseline - (height - descent) >= h:
+            break
+        if not boxed:
+            pen += x
+            baseline += y
+        for char in line:
+            glyph = glyphs.get(ord(char))
+            if glyph is None:
+                draw.text((round(pen), baseline), char, font=system, fill=color, anchor="ls")
+            else:
+                offset, _, gw, gh, dx, dy, _ = glyph
+                if gw and gh:
+                    coverage = bundled[offset:offset + (gw * gh + 1) // 2]
+                    mask = bytes(
+                        alpha for byte in coverage for alpha in ((byte >> 4) * 17, (byte & 15) * 17))
+                    px0, py0 = round(pen) + dx, baseline - dy - gh
+                    region.paste(color, (px0, py0, px0 + gw, py0 + gh),
+                                 Image.frombytes("L", (gw, gh), mask[:gw * gh]))
+            pen += advance(char)
+    if boxed:
+        canvas.paste(region, (x, y))
+
+
+def raster(frame, bundled=None, faces=None):
     from PIL import Image,ImageDraw,ImageFont
     canvas=Image.new('RGB',(466,466));draw=ImageDraw.Draw(canvas)
     for command in frame['frame']:
@@ -110,6 +204,9 @@ def raster(frame):
                 try:font=ImageFont.truetype(str(candidate),px);break
                 except OSError:pass
             if font is None:font=ImageFont.load_default(size=px)
+            if faces or (kind==6 and c['align'] & 0x10):
+                render_level5_text(canvas, c, rgb, font, bundled, faces)
+                continue
             text=c['text'];tx=x
             if kind==6:
                 length=draw.textlength(text,font=font)
@@ -123,7 +220,7 @@ def raster(frame):
     canvas.putalpha(mask);return canvas
 
 
-def run(app,events=None,frames='0,330',output=None,runner=None,step_ms=None,mic=None):
+def run(app,events=None,frames='0,330',output=None,runner=None,step_ms=None,mic=None,locale=None):
     manifest=tinyrt.manifest_path(app);m=tinyrt.load_manifest(manifest)
     wasm=manifest.parent/'build'/(m['app_id']+'.wasm')
     if not wasm.is_file():raise ValueError('build the app before running the preview')
@@ -185,12 +282,22 @@ def run(app,events=None,frames='0,330',output=None,runner=None,step_ms=None,mic=
     inputs=[manifest,wasm,runtime,events,mic,*[tinyrt.local_file(manifest.parent,name) for name in m['sources']]]
     asset=tinyrt.resource_file(manifest.parent,m.get('assets'))
     if asset:inputs.extend([asset,*tinyrt.asset_inputs(manifest.parent,m.get('assets'))])
+    translations=tinyrt.translation_file(manifest.parent)
+    if translations: inputs.append(translations)
+    font_paths=font_pack.font_paths(manifest.parent,m.get('font'),m['sources'],tinyrt.local_file)
+    inputs.extend(font_pack.all_input_paths(font_paths))
+    bundled,_=font_pack.encode(m['font'],font_paths,font_pack.snapshot_inputs(font_paths)) if font_paths else (None, [])
+    faces=preview_faces(bundled) if bundled else None
     destination=Path(output or manifest.parent/'build/preview').resolve()
     paths={ms:protect_artifact(destination/f'frame-{ms:06d}.png',inputs,'png') for ms in captures}
     report_path=protect_artifact(destination/'report.json',inputs,'report')
-    level=package.required_api_level(package.read_bounded(wasm),m['permissions'],m.get('min_api_level',1))
+    level=package.required_api_level(package.read_bounded(wasm),m['permissions'],m.get('min_api_level',1),
+                                     has_font=bundled is not None)
     command=[str(runtime),str(wasm),'--min-api-level',str(level),'--pages',str(m['memory_pages']),
              '--permissions',str(m['permissions']),'--budget',str(m['budget'])]
+    if locale is not None:
+        if locale not in ('en','zh','ja','ko'):raise ValueError('preview locale must be en, zh, ja or ko')
+        command+=['--locale',locale]
     if mic:command+=['--mic',str(mic)]
     if asset:command+=['--assets',str(asset)]
     result=subprocess.run(command,input='\n'.join(lines)+'\n',capture_output=True,text=True,encoding='utf-8',timeout=120)
@@ -208,7 +315,7 @@ def run(app,events=None,frames='0,330',output=None,runner=None,step_ms=None,mic=
     for record in records:
         if record['phase']!='capture':continue
         from PIL.PngImagePlugin import PngInfo
-        pixels=raster(record);path=protect_artifact(paths[record['now_ms']],inputs,'png')
+        pixels=raster(record,bundled,faces) if bundled else raster(record);path=protect_artifact(paths[record['now_ms']],inputs,'png')
         metadata=PngInfo();metadata.add_text('tinyrt_preview','1')
         encoded=io.BytesIO();pixels.save(encoded,format='PNG',pnginfo=metadata)
         tinyrt.write_atomic(path,encoded.getvalue());images.append(str(path))

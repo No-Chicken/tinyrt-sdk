@@ -6,6 +6,8 @@
 
 Guest ABI 和 API Level 遵循 core 的 [版本规范](https://github.com/No-Chicken/tinyrt/blob/main/specs/versioning.md)。各 Level 的首个支持固件见[兼容矩阵](compat-matrix.md)。
 
+ABI 1 的后续 Level 追加新能力并保留既有导入的签名。输出结构扩展按调用者提供的缓冲区长度启用。用 `sys_info` 获取宿主 Level 和已有能力，用 `gfx_caps` 查询图形能力，遇到 −2 时按接口定义处理不可用。应用按实际用到的能力声明最低 Level，仍应提供不可用时的交互提示或降级路径。
+
 ## 发布与兼容注意事项
 
 - **身份一致**：ZIP 文件名、release.json 与应用包的 app_id/version 必须一致。安装以应用包为准，不能靠修改 JSON 或文件名更改版本。发布自检核对清单中的包大小、SHA-256 和签名。

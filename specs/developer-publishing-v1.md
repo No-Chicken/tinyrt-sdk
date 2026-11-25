@@ -68,6 +68,8 @@ my-game/
 | budget | 解释器每回调指令预算为 1–100000，Level 4 为 1–125000。AOT 使用回调截止时间 |
 | sources | 1–64 个应用目录内部的唯一 `.c` 文件 |
 | cover/assets | 可选，本地路径解析后仍须在应用目录内；网站 v1 要求实际发布包具有 cover |
+| font | 可选。应用目录内 TTF/OTF、所需字号和分发许可。带字库的包要求 Level 5，字库总长上限 512 KiB。 |
+| titles | 可选。应用大厅的 zh、ja、ko 显示名。每项最多 63 个 UTF-8 字节，自动要求 Level 5。 |
 
 不要把网站介绍、作者、截图等字段塞入 `app.json`，SDK 会拒绝未知字段。网站元数据使用独立的 `release.json`。
 

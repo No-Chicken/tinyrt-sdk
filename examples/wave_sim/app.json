@@ -1,6 +1,11 @@
 {
   "app_id": "wave-sim",
   "title": "Wave Simulator",
+  "titles": {
+    "zh": "水流模拟器",
+    "ja": "水流シミュレーター",
+    "ko": "물 흐름 시뮬레이터"
+  },
   "version": 13,
   "abi_version": 1,
   "permissions": 11,

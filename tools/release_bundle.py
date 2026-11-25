@@ -78,6 +78,21 @@ def load_inputs(app, preview_ms):
         for path in tinyrt.asset_inputs(root,manifest['assets']):
             snapshots[path] = package.read_bounded(path)
         path = tinyrt.resource_file(root,manifest['assets']); snapshots[path] = package.read_bounded(path)
+    import font_pack
+    translations=tinyrt.translation_file(root)
+    if translations: snapshots[translations]=font_pack.read_limited(translations,1024*1024)
+    font_paths=font_pack.font_paths(root,manifest.get('font'),manifest['sources'],tinyrt.local_file)
+    if font_paths:
+        if 'license' not in font_paths:
+            raise ValueError('font release requires an app-relative font license path')
+        font_inputs=font_pack.snapshot_inputs(font_paths)
+        license_path=font_paths['license']
+        if license_path != tinyrt.local_file(root,'LICENSES.md'):
+            license_text=font_inputs[license_path].decode('utf-8-sig').replace('\r\n','\n')
+            files['LICENSES.md']=text_bytes(files['LICENSES.md'].rstrip() + b'\n\n## Font license\n\n'
+                                             + license_text.strip().encode('utf-8') + b'\n',
+                                             'LICENSES.md',65536)
+        snapshots.update(font_inputs)
     return root, manifest, listing, files, snapshots, events
 
 
@@ -277,6 +292,16 @@ def make_release(args):
             preview.run(root,events,','.join(map(str,captures)),stage_root/'preview',runner)
             passed(stage)
             stage = 'pack'
+            import font_pack
+            font_paths=font_pack.font_paths(root,app.get('font'),app['sources'],tinyrt.local_file)
+            font, missing=font_pack.encode(app['font'],font_paths,snapshots) if font_paths else (None, [])
+            if font is not None:
+                for face in font_pack.decode(font)['faces']:
+                    report['warnings'].append(
+                        f"Font {face['px']}px: {face['glyph_count']} glyphs, {face['bitmap_bytes']} bitmap bytes")
+                if missing:
+                    report['warnings'].append('Font source lacks ' + ', '.join(missing[:40])
+                                              + (' ...' if len(missing) > 40 else ''))
             if args.variant == 'wasm-aot':
                 import aot
                 package_path = stage_root/'package.trpkg'
@@ -288,12 +313,15 @@ def make_release(args):
                     raise ValueError('release assets changed during build')
                 package_raw = package.build_package(wasm_raw,
                     snapshots[asset_path] if asset_path else b'',
-                    cover=package.encode_cover_png(assets['cover.png']),
+                    cover=package.encode_cover_png(assets['cover.png']), font=font, titles=app.get('titles'),
                     **tinyrt.package_metadata(app))
             passed(stage)
             stage = 'validate-envelope'
             info,parts,metadata,requirements = inspect_package(package_raw)
             if parts[1] != wasm_raw: raise ValueError('packaged Wasm differs from previewed Wasm')
+            if parts.get(font_pack.SECTION_KIND) != font: raise ValueError('packaged font differs from input')
+            titles = package.encode_titles(app['titles']) if 'titles' in app else None
+            if parts.get(package.TITLE_SECTION_KIND) != titles: raise ValueError('packaged titles differ from input')
             if parts.get(4) != package.encode_cover_png(assets['cover.png']): raise ValueError('packaged cover differs from input')
             passed(stage)
             stage = 'screenshots'

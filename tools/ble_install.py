@@ -208,7 +208,9 @@ async def run(args):
             print(json.dumps(await protocol.storage_info(link)));return
         if args.command=='info':
             if app_id:info=await details_identity(link,app_id)
-            print(json.dumps(await protocol.app_info(link,info),ensure_ascii=False));return
+            font_details=getattr(args,'font_details',False) or (
+                data is not None and int.from_bytes(data[184:188],'little') >= 5)
+            print(json.dumps(await protocol.app_info(link,info,font_details=font_details),ensure_ascii=False));return
         if args.command in ('list','quarantine'):
             opcode=protocol.LIST
             if args.command=='quarantine':
@@ -239,11 +241,13 @@ def main(argv=None):
     parser.add_argument('package',nargs='?')
     parser.add_argument('--address');parser.add_argument('--scan',action='store_true')
     parser.add_argument('--app-id',help='uninstall or inspect the exact current directory identity without the original package')
+    parser.add_argument('--font-details',action='store_true',help='request APP_INFO schema 2, falling back on older firmware')
     parser.add_argument('--pair',action='store_true',help='physically open pairing on the badge first')
     parser.add_argument('--pin',help='six-digit display PIN; omitted requires an interactive Windows console')
     parser.add_argument('--timeout',type=float,default=30)
     parser.add_argument('--fragment',type=int,default=20,help='20 is the MTU23-compatible default')
     args=parser.parse_args(argv)
+    if args.font_details and args.command != 'info': parser.error('--font-details requires info')
     if args.pin is not None and not re.fullmatch(r'[0-9]{6}',args.pin):parser.error('--pin must contain six digits')
     try:asyncio.run(run(args));return 0
     except (Exception,KeyboardInterrupt) as exc:

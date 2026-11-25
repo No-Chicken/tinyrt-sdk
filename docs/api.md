@@ -97,7 +97,9 @@ int32_t blob_read(void *dst,uint32_t capacity);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 4 | 一个应用一块 / one blob per app, 0..2048 bytes | 字节数，0 空 / bytes read, 0 if empty；−2 目标空间不足或不可用 / insufficient capacity or unavailable；−1 参数超限或存储失败 / over limit or storage failure |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 4 | 一个应用一块 / one blob per app, Level 4 <= 2048 bytes, Level 5 <= 8192 bytes | 字节数，0 空 / bytes read, 0 if empty；−2 目标空间不足或不可用 / insufficient capacity or unavailable；−1 参数超限或存储失败 / over limit or storage failure |
+
+Level 4 上限 2048 字节，Level 5 上限 8192 字节。
 
 ## `blob_write`
 
@@ -107,7 +109,7 @@ int32_t blob_write(const void *src,uint32_t length);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 4 | 0..2048 bytes, 0 清空 / empty clears | 写入字节数 / bytes written；−2 不可用 / unavailable；−1 参数超限或存储失败 / over limit or storage failure |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 4 | Level 4 <= 2048 bytes, Level 5 <= 8192 bytes, 0 清空 / empty clears | 暂存字节数 / bytes staged；−2 不可用或 Level 5 新数据超出宿主的可写容量估算 / unavailable or exceeds the host estimate for a changed Level 5 blob；−1 参数超限或存储失败 / over limit or storage failure |
 
 ## `clock_interval`
 
@@ -161,7 +163,7 @@ int32_t draw_clear(uint32_t rgb);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4: 144 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–5: 144 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_rect`
 
@@ -181,7 +183,7 @@ int32_t draw_rgb565(int32_t x,int32_t y,int32_t w,int32_t h,const uint8_t *pixel
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–5: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–5: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_rgb565_scaled`
 
@@ -191,7 +193,7 @@ int32_t draw_rgb565_scaled(int32_t x,int32_t y,int32_t dst_w,int32_t dst_h,int32
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–5: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–5: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_round_rect`
 
@@ -223,7 +225,7 @@ int32_t draw_text(int32_t x,int32_t y,const char *text,uint32_t length,uint32_t 
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiii)i` | DRAW (1) | render | 1 | UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiii)i` | DRAW (1) | render | 1 | UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–5: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_text_box`
 
@@ -233,7 +235,9 @@ int32_t draw_text_box(int32_t x,int32_t y,int32_t w,int32_t h,const char *text,u
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiiii)i` | DRAW (1) | render | 1 | font_px ∈ [18, 24, 36, 48], align 0–2, UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiiiiii)i` | DRAW (1) | render | 1 | font_px ∈ [18, 24, 36, 48], align 0–2, UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–5: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+
+Level 5 可将 TINYRT_TEXT_WRAP 与原 align 值按位或。
 
 ## `fb_config`
 
@@ -425,7 +429,7 @@ int32_t kv_get(uint32_t key,int32_t fallback);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4: 24 | 值或缺省值 / value or fallback；非法调用触发 trap / invalid use traps |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–5: 24 | 值或缺省值 / value or fallback；非法调用触发 trap / invalid use traps |
 
 ## `kv_set`
 
@@ -435,7 +439,7 @@ int32_t kv_set(uint32_t key,int32_t value);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4: 24, i32 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–5: 24, i32 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `mic_close`
 
@@ -539,12 +543,26 @@ int32_t sys_info(void *destination,uint32_t length);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | 无 / none (0) | init / event / render / stop | 2 | 36 bytes (baseline); 52 bytes also reports text_bytes_max, image_count_max, commands_max, kv_keys_max available to this package; 56 bytes adds the session log_dropped count | 0 成功 / success；−1 缓冲区过小 / short buffer；越界触发 trap / invalid address traps |
+| `(ii)i` | 无 / none (0) | init / event / render / stop | 2 | 36 bytes (baseline); 52 bytes also reports text_bytes_max, image_count_max, commands_max, kv_keys_max available to this package; 56 bytes adds the session log_dropped count; Level 5 with a 68-byte buffer appends locale, volume and flags | 0 成功 / success；−1 缓冲区过小 / short buffer；越界触发 trap / invalid address traps |
 
-Writes the largest complete record that fits (36, 52 or 56 bytes).
+完整记录长度为 36、52 或 56 字节，Level 5 应用另可读取 68 字节记录。
 
 长度 36–51 字节时写入原有九个字段。至少 52 字节时另写本应用等级的文本字节、图片数、命令数与 KV 槽数上限。
 至少 56 字节时另写本次会话丢弃的日志条数。Use `tinyrt_sys_info_t`, `tinyrt_sys_info_v4_t` or `tinyrt_sys_info_diagnostics_t` for the 36-, 52- or 56-byte layout.
+
+Level 5 应用可传入 68 字节的 `tinyrt_sys_info_v5_t`，新增系统语言、音量百分比与充电标记。Use a 68-byte `tinyrt_sys_info_v5_t` on Level 5 to read locale, volume percentage and charging.
+
+## `text_measure`
+
+```c
+int32_t text_measure(const char *text,uint32_t length,uint32_t font_px,uint32_t max_w,int32_t out[3]);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiiii)i` | DRAW (1) | init / event / render | 5 | 可显示 UTF-8，允许 LF。字号为 18/24/36/48，max_w=0 不按宽度换行，结果为 3 x i32 / displayable UTF-8 with LF, width/height/lines | 0 成功 / success；−2 暂时不可用 / unavailable；非法参数触发 trap / invalid arguments trap |
+
+DRAW，init/event/render。max_w=0 时不按宽度换行，out 依次为宽、高、行数。
 
 ## `time_local`
 

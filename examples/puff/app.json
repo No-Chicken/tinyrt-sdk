@@ -1,6 +1,11 @@
 {
   "app_id": "puff",
   "title": "Puff",
+  "titles": {
+    "zh": "吹气球",
+    "ja": "風船ふくらまし",
+    "ko": "풍선 불기"
+  },
   "version": 5,
   "abi_version": 1,
   "min_api_level": 3,

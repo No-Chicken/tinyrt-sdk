@@ -46,6 +46,13 @@ Validate the manifest's permission bits against the pinned ABI. Form `known` by
 OR-ing the permission values in `contracts/abi-v1.json` and reject
 `permissions & ~known != 0`. MIC (64) requires Level 3 even when the guest has
 no microphone imports. The package header and release manifest must agree.
+For a package requiring Level 5 or newer, `package.min_api_level` records the
+level in the header. A package with a font section also records
+`package.font` with the section size, SHA-256, and each face's pixel size,
+glyph count, and bitmap bytes. Validation derives these fields from the
+package. Pack the app-supplied font license in `LICENSES.md`. For a package
+with localized app hall names, `package.titles` records the nonempty zh,
+ja and ko fields from the section. The base title remains in the header.
 
 Default destination is <app>/release/<app_id>-v<app.json.version>-<variant>.zip
 and its same-named unpacked directory. --output changes the destination directory. Fixed entry order:

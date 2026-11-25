@@ -1,6 +1,11 @@
 {
   "app_id": "pixel-quest",
   "title": "Pixel Quest",
+  "titles": {
+    "zh": "超级豆豆",
+    "ja": "スーパードゥドゥ",
+    "ko": "슈퍼 두두"
+  },
   "version": 3,
   "abi_version": 1,
   "permissions": 63,

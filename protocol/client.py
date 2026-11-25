@@ -204,14 +204,28 @@ async def storage_info(link):
     return result
 
 
-async def app_info(link, identity):
+async def app_info(link, identity, *, font_details=False):
     """Query healthy verified metadata for identity68 or an expected info72."""
     identity = bytes(identity)
     if len(identity) not in (68,72):
         raise ValueError('invalid app details identity length')
     validate_info(identity if len(identity)==72 else identity+struct.pack('<I',256))
-    maximum, _, flags = await _query_hello(link, CAP_PACKAGE_SECTIONS)
-    raw = await link.management(APP_INFO, b'\x01\0'+identity[:68])
+    maximum, _, _ = await _query_hello(link, CAP_PACKAGE_SECTIONS)
+    if font_details:
+        try:
+            raw = await link.management(APP_INFO, b'\x02\0'+identity[:68])
+        except RemoteError as error:
+            if error.status != 2:  # TINYRT_INVALID_ARGUMENT on firmware without schema 2.
+                raise
+        else:
+            return _app_info_sections(raw, identity, maximum, requested_schema=2)
+    try:
+        raw = await link.management(APP_INFO, b'\x01\0'+identity[:68])
+    except RemoteError as error:
+        if error.status != 11 or font_details:  # TINYRT_ERR_API_LEVEL signals a Level 5 section.
+            raise
+        raw = await link.management(APP_INFO, b'\x02\0'+identity[:68])
+        return _app_info_sections(raw, identity, maximum, requested_schema=2)
     return _app_info_sections(raw, identity, maximum)
 
 
@@ -222,11 +236,16 @@ def _target_text(raw):
     return name.decode('ascii')
 
 
-def _app_info_sections(raw, identity, maximum):
-    if len(raw)!=248:raise ValueError('invalid format-1 app details length')
+def _app_info_sections(raw, identity, maximum, *, requested_schema=1):
+    has_level5_fields = requested_schema == 2
+    if len(raw) != (252 if has_level5_fields else 248):
+        raise ValueError('invalid format-1 app details length')
     schema,fmt,backend,fallback,sections=struct.unpack_from('<HHBBH',raw)
-    if schema!=1 or fmt!=1 or backend not in (1,2) or fallback>3 or sections & ~15:
+    if schema!=requested_schema or fmt!=1 or backend not in (1,2) or fallback>3 or sections & ~(0x5f if has_level5_fields else 0x0f):
         raise ValueError('unknown format-1 app details schema or flags')
+    font, = struct.unpack_from('<I', raw, 248) if has_level5_fields else (0,)
+    if bool(font) != bool(sections & 16) or (font and not 80 <= font <= 512 * 1024):
+        raise ValueError('invalid font section length')
     name=validate_info(raw[8:80],maximum)
     if raw[8:8+len(identity)]!=identity:raise ValueError('app details identity or size mismatch')
     title=raw[80:144];end=title.find(b'\0')
@@ -236,7 +255,7 @@ def _app_info_sections(raw, identity, maximum):
     size=struct.unpack_from('<I',raw,76)[0]
     expected_sections=int(bool(wasm)) | (2 if aot else 0) | (4 if assets else 0)
     # APP_INFO carries no package API level. Check the largest supported policy.
-    if (abi!=1 or permissions & ~959 or not 1<=pages<=20 or not 1<=budget<=125000
+    if (abi!=1 or permissions & ~(1023 if has_level5_fields else 959) or not 1<=pages<=20 or not 1<=budget<=125000
             or (wasm and wasm<=8) or not (wasm or aot) or (sections & 7)!=expected_sections):
         raise ValueError('invalid format-1 app details policy or sections')
     if aot:
@@ -248,14 +267,19 @@ def _app_info_sections(raw, identity, maximum):
     if (backend==2 and (not aot or fallback) or backend==1 and (not wasm or bool(aot)!=bool(fallback))):
         raise ValueError('inconsistent selected backend or fallback')
     calculated=256+16*sections.bit_count()
-    for length in (wasm,256+aot if aot else 0,assets,133232 if sections & 8 else 0):
+    titles = 200 if sections & 0x40 else 0
+    for length in (wasm,256+aot if aot else 0,assets,133232 if sections & 8 else 0,font,titles):
         if length:calculated=(calculated+3)//4*4+length
     if calculated!=size:raise ValueError('inconsistent package section lengths')
-    return dict(schema=1,package_format=fmt,selected_backend=backend,fallback_reason=fallback,section_bits=sections,
+    values = dict(schema=schema,package_format=fmt,selected_backend=backend,fallback_reason=fallback,section_bits=sections,
         app_id=name.decode('ascii'),version=struct.unpack_from('<I',raw,40)[0],sha256=raw[44:76].hex(),
         size=size,title=title,key_id=key_id,abi_version=abi,permissions=permissions,memory_pages=pages,
         instruction_budget=budget,wasm_size=wasm,assets_size=assets,aot_size=aot,cover_size=133232 if sections & 8 else 0,aot_format=aot_format,
         safety_flags=safety,target_arch=arch,target_cpu=cpu,compat_id=raw[216:248].hex())
+    if has_level5_fields:
+        values['font_size'] = font
+        values['titles_size'] = titles
+    return values
 
 
 async def last_crash(link):
