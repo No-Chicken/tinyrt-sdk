@@ -31,7 +31,8 @@ class SectionEnvelope(unittest.TestCase):
         wasm=WASM[:8]+bytes([2,len(record)])+record
         with patch.object(package,'abi_contract',return_value=contract):
             for source,permissions,declared,want in [
-                    (WASM,0,1,1),(wasm,0,1,2),(WASM,64,1,3),(wasm,64,1,3),(wasm,64,4,4)]:
+                    (WASM,0,1,1),(wasm,0,1,2),(WASM,64,1,3),(wasm,64,1,3),(wasm,64,4,4),
+                    (WASM,1024,1,6),(WASM,1088,1,6)]:
                 options=dict(KW,permissions=permissions,min_api_level=declared)
                 data=package.build_package(source,b'',**options)
                 self.assertEqual(struct.unpack_from('<I',data,184)[0],0 if want==1 else want)

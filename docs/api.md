@@ -163,7 +163,7 @@ int32_t draw_clear(uint32_t rgb);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–5: 144 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–6: 144 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_rect`
 
@@ -183,7 +183,7 @@ int32_t draw_rgb565(int32_t x,int32_t y,int32_t w,int32_t h,const uint8_t *pixel
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–5: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–5: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–6: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–6: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_rgb565_scaled`
 
@@ -193,7 +193,7 @@ int32_t draw_rgb565_scaled(int32_t x,int32_t y,int32_t dst_w,int32_t dst_h,int32
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–5: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–5: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–6: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–6: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_round_rect`
 
@@ -225,7 +225,7 @@ int32_t draw_text(int32_t x,int32_t y,const char *text,uint32_t length,uint32_t 
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiii)i` | DRAW (1) | render | 1 | UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–5: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiii)i` | DRAW (1) | render | 1 | UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–6: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_text_box`
 
@@ -235,7 +235,7 @@ int32_t draw_text_box(int32_t x,int32_t y,int32_t w,int32_t h,const char *text,u
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiiii)i` | DRAW (1) | render | 1 | font_px ∈ [18, 24, 36, 48], align 0–2, UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–5: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiiiiii)i` | DRAW (1) | render | 1 | font_px ∈ [18, 24, 36, 48], align 0–2, UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–6: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 Level 5 可将 TINYRT_TEXT_WRAP 与原 align 值按位或。
 
@@ -389,6 +389,36 @@ int32_t haptic_stop(void);
 |---|---|---|---|---|---|
 | `()i` | HAPTIC (32) | init / event | 1 | 无参数 / no arguments | 0 接受 / accepted；1 忙或不可用 / busy or unavailable；非法调用触发 trap / invalid use traps |
 
+## `https_cancel`
+
+```c
+int32_t https_cancel(void);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `()i` | NETWORK (1024) | init / event | 6 | 释放当前请求或未读响应 / discard request or unread body | 0，重复取消有效 / idempotent |
+
+## `https_get`
+
+```c
+int32_t https_get(const char *url,uint32_t length);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(ii)i` | NETWORK (1024) | init / event | 6 | 单个异步 HTTPS GET，URL ≤ 512 ASCII bytes，响应 ≤ 8192 bytes / one outstanding request | 0 接受，−1 URL 无效，−2 忙或离线 / accepted, invalid URL, busy or unavailable |
+
+## `https_read`
+
+```c
+int32_t https_read(void *dst,uint32_t capacity);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(ii)i` | NETWORK (1024) | event | 6 | 一次复制完整响应，缓冲区 1..8192 bytes / whole response | ≥0 响应字节数含空响应，−3 等待，−4 缓冲区小可重试，−1 请求失败或不存在 / bytes, pending, short buffer, failed or absent |
+
 ## `imu_config`
 
 ```c
@@ -429,7 +459,7 @@ int32_t kv_get(uint32_t key,int32_t fallback);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–5: 24 | 值或缺省值 / value or fallback；非法调用触发 trap / invalid use traps |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–6: 24 | 值或缺省值 / value or fallback；非法调用触发 trap / invalid use traps |
 
 ## `kv_set`
 
@@ -439,7 +469,7 @@ int32_t kv_set(uint32_t key,int32_t value);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–5: 24, i32 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–6: 24, i32 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `mic_close`
 
@@ -451,7 +481,7 @@ int32_t mic_close(void);
 |---|---|---|---|---|---|
 | `()i` | MIC (64) | init / event | 3 | Release capture and discard buffered input. | 0 closed (also when already closed); -2 unavailable. |
 
-Level 3, MIC=64. Recording is visible to the user and ends on app teardown. Reassess raw PCM permission before adding networking or audio-sized storage. Open in init/event: 16000 Hz, nonempty PCM|LEVEL|FEATURES flags, default gain 24 dB. 0 opened, 1 busy, -2 unavailable. Close in init/event; already closed returns 0. Event-only reads return bytes from a one-second FIFO, oldest items drop on overrun. Read even PCM byte counts or multiples of 32 feature bytes, each <=4096. Gain in init/event: 0..42 dB rounded down to 6 dB steps; 200 ms settling. MIC_LEVEL: peak in x, RMS in y (both 0..32767), flags in arg (low 16 bits).
+Level 3, MIC=64. Recording is visible to the user and ends on app teardown. With NETWORK, opening any PCM mode or reading raw PCM returns -2; LEVEL and FEATURES remain available. Open in init/event: 16000 Hz, nonempty PCM|LEVEL|FEATURES flags, default gain 24 dB. 0 opened, 1 busy, -2 unavailable. Close in init/event; already closed returns 0. Event-only reads return bytes from a one-second FIFO, oldest items drop on overrun. Read even PCM byte counts or multiples of 32 feature bytes, each <=4096. Gain in init/event: 0..42 dB rounded down to 6 dB steps; 200 ms settling. MIC_LEVEL: peak in x, RMS in y (both 0..32767), flags in arg (low 16 bits).
 
 ## `mic_features`
 
@@ -481,7 +511,7 @@ int32_t mic_open(uint32_t sample_rate,uint32_t flags);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | MIC (64) | init / event | 3 | 16000 Hz mono, flags PCM=1, LEVEL=2, FEATURES=4; at least one. | 0 opened, 1 busy, -2 unavailable; invalid use traps. |
+| `(ii)i` | MIC (64) | init / event | 3 | 16000 Hz mono, flags PCM=1, LEVEL=2, FEATURES=4; at least one. With NETWORK, PCM returns -2. | 0 opened, 1 busy, -2 unavailable; invalid use traps. |
 
 ## `mic_read`
 
@@ -491,7 +521,7 @@ int32_t mic_read(void *dst,uint32_t length);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | MIC (64) | event | 3 | PCM flag required; PCM16 LE, 0..4096 even bytes. | Bytes read, 0 if empty; -2 unavailable; invalid use traps. |
+| `(ii)i` | MIC (64) | event | 3 | PCM flag required; PCM16 LE, 0..4096 even bytes. With NETWORK, returns -2. | Bytes read, 0 if empty; -2 unavailable; invalid use traps. |
 
 ## `now_ms`
 

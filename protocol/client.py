@@ -255,7 +255,7 @@ def _app_info_sections(raw, identity, maximum, *, requested_schema=1):
     size=struct.unpack_from('<I',raw,76)[0]
     expected_sections=int(bool(wasm)) | (2 if aot else 0) | (4 if assets else 0)
     # APP_INFO carries no package API level. Check the largest supported policy.
-    if (abi!=1 or permissions & ~(1023 if has_level5_fields else 959) or not 1<=pages<=20 or not 1<=budget<=125000
+    if (abi!=1 or permissions & ~2047 or not 1<=pages<=20 or not 1<=budget<=125000
             or (wasm and wasm<=8) or not (wasm or aot) or (sections & 7)!=expected_sections):
         raise ValueError('invalid format-1 app details policy or sections')
     if aot:

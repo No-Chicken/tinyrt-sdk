@@ -220,7 +220,7 @@ def raster(frame, bundled=None, faces=None):
     canvas.putalpha(mask);return canvas
 
 
-def run(app,events=None,frames='0,330',output=None,runner=None,step_ms=None,mic=None,locale=None):
+def run(app,events=None,frames='0,330',output=None,runner=None,step_ms=None,mic=None,locale=None,https_response=None):
     manifest=tinyrt.manifest_path(app);m=tinyrt.load_manifest(manifest)
     wasm=manifest.parent/'build'/(m['app_id']+'.wasm')
     if not wasm.is_file():raise ValueError('build the app before running the preview')
@@ -279,7 +279,7 @@ def run(app,events=None,frames='0,330',output=None,runner=None,step_ms=None,mic=
         lines += [f'{"advance" if step_ms is None else "time"} {ms}',*commands]
         if ms in captures:lines.append('capture')
     runtime=runner_path(runner)
-    inputs=[manifest,wasm,runtime,events,mic,*[tinyrt.local_file(manifest.parent,name) for name in m['sources']]]
+    inputs=[manifest,wasm,runtime,events,mic,https_response,*[tinyrt.local_file(manifest.parent,name) for name in m['sources']]]
     asset=tinyrt.resource_file(manifest.parent,m.get('assets'))
     if asset:inputs.extend([asset,*tinyrt.asset_inputs(manifest.parent,m.get('assets'))])
     translations=tinyrt.translation_file(manifest.parent)
@@ -298,6 +298,7 @@ def run(app,events=None,frames='0,330',output=None,runner=None,step_ms=None,mic=
     if locale is not None:
         if locale not in ('en','zh','ja','ko'):raise ValueError('preview locale must be en, zh, ja or ko')
         command+=['--locale',locale]
+    if https_response:command+=['--https-response',str(https_response)]
     if mic:command+=['--mic',str(mic)]
     if asset:command+=['--assets',str(asset)]
     result=subprocess.run(command,input='\n'.join(lines)+'\n',capture_output=True,text=True,encoding='utf-8',timeout=120)

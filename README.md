@@ -167,7 +167,7 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 | `titles` | 可选。应用大厅的 `zh`、`ja`、`ko` 显示名，使用后最低 Level 为 5。 |
 | `version` | 1..4294967295 的整数；同 ID 的不同包会直接替换旧包并保留存档，设备不要求递增，上架要递增 |
 | `abi_version` | 当前只能为 1 |
-| `permissions` | 位掩码。DRAW=1、INPUT=2、STORAGE=4、CLOCK=8、AUDIO=16、HAPTIC=32、MIC=64、SENSOR=128、SYSTEM=256、ACCESSORY=512。 |
+| `permissions` | 位掩码。DRAW=1、INPUT=2、STORAGE=4、CLOCK=8、AUDIO=16、HAPTIC=32、MIC=64、SENSOR=128、SYSTEM=256、ACCESSORY=512、NETWORK=1024。 |
 | `min_api_level` | 可选。SDK 取此值和导入、权限、字库及翻译要求的最高 Level，基线为 1。 |
 | `graphics` | 可选。immediate、raster 或 framebuffer，默认 immediate。 |
 | `memory_pages` | Level 1–3 为 1..16，Level 4–5 为 1..20。每页为 64 KiB。 |
@@ -180,6 +180,14 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 当前只支持section包格式1；应用`version`整数与平台版本独立。
 
 拒绝未知字段、重复 JSON 键、用 bool/小数代替整数、越界值和逃出应用目录的路径。编译器按代码和 16 KiB 栈选择初始内存，最大内存受清单限制。完整包没有单独的单包上限，资源计入总长；`pack` 只做 16 MiB 格式检查，安装时以目标宿主 HELLO 公布的包库数据区为准（S31 V2 为 3960 KiB）。更新同一应用需要再有一段同样大小的连续空闲区，超过数据区一半的包需先卸载再安装。使用 Level 4 扩展配额时须声明 `"min_api_level": 4` 或更高。宿主另行检查运行时总内存。
+
+### HTTPS GET（Level 6）
+
+天气、行情等应用在 `permissions` 加入 NETWORK（1024）。在 init 或 event 中调用 `https_get(url, length)`，传入最多 512 字节的 ASCII HTTPS URL。宿主验证服务器证书，接受 2xx 响应。请求不跟随重定向，每个应用最多保留一个请求和 8192 字节的响应体。URL 不可包含用户信息或片段，接口不提供请求头、凭据或 TLS 选项。
+
+在后续 event（如 CLOCK）中调用 `https_read(dst, capacity)`。返回非负数时得到完整响应的字节数，空响应为 0，宿主不追加 NUL。`TINYRT_HTTPS_PENDING` 表示请求进行中，等下一次事件再读。`TINYRT_HTTPS_SHORT_BUFFER` 可用更大缓冲区重试。返回 −1 时请求已结束，可重新请求。离开页面时可调用 `https_cancel()`，退出应用时运行时会释放请求。同时声明 MIC 与 NETWORK 的应用可使用音量和特征帧，原始 PCM 返回 −2。
+
+桌面预览可用 `run <应用目录> --https-response weather.json` 将本地文件作为请求结果，虚拟时钟推进后即可读取。省略该参数可验证离线分支，此时 `https_get` 返回 −2。
 
 ### 中文与多语言（Level 5）
 
@@ -200,7 +208,7 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 
 Level 5 可在文本框的对齐字段加入 `TINYRT_TEXT_WRAP`，并用 `text_measure` 取得宽、高和行数。仅使用换行时在 `app.json` 显式声明 `"min_api_level": 5`。Level 5 也支持 8 KiB 单块存档，具体返回值见 [API 参考](docs/api.md)。
 
-Windows 自带的 Level 5 runner 支持用 `run <应用目录> --locale zh` 预览语言和包内字形。使用另行构建的 runner 时传入 `--runner <路径>`。桌面排版与设备可能有差异，`text_measure` 在无宿主回调的 runner 上返回 −2。
+Windows 自带的 runner 支持用 `run <应用目录> --locale zh` 预览语言和包内字形。使用另行构建的 runner 时传入 `--runner <路径>`。桌面排版与设备可能有差异，`text_measure` 在无宿主回调的 runner 上返回 −2。
 
 ### 图像和音频资源
 

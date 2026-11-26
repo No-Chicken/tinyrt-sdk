@@ -138,11 +138,13 @@ class Queries(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(value['sha256'],bytes(range(32)).hex());self.assertEqual(peer.asserted,b'\x01\0'+identity()[:68])
         self.assertEqual(value['wasm_size']+value['assets_size']+290,value['size'])
         raw=bytearray(peer.info)
+        struct.pack_into('<I',raw,152,1024 | 64)
         struct.pack_into('<II',raw,156,20,125000)
         peer.info=raw
         info=await client.app_info(peer,identity())
         self.assertEqual((info['memory_pages'],info['instruction_budget']),(20,125000))
-        for offset,kind,value in ((40,'I',8),(44,'B',255),(76,'I',301),(148,'I',2),(152,'I',64),(156,'I',0),(156,'I',21),(160,'I',0),(160,'I',125001),(164,'I',8),(168,'I',15),(164,'I',0xffffffff),(168,'I',0xffffffff)):
+        self.assertEqual(info['permissions'],1024 | 64)
+        for offset,kind,value in ((40,'I',8),(44,'B',255),(76,'I',301),(148,'I',2),(152,'I',2048),(156,'I',0),(156,'I',21),(160,'I',0),(160,'I',125001),(164,'I',8),(168,'I',15),(164,'I',0xffffffff),(168,'I',0xffffffff)):
             with self.subTest(offset=offset):
                 peer=Peer();raw=bytearray(peer.info);struct.pack_into('<'+kind,raw,offset,value);peer.info=raw
                 with self.assertRaises(ValueError):await client.app_info(peer,identity())
