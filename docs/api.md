@@ -163,7 +163,7 @@ int32_t draw_clear(uint32_t rgb);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–6: 144 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–7: 144 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_rect`
 
@@ -183,7 +183,7 @@ int32_t draw_rgb565(int32_t x,int32_t y,int32_t w,int32_t h,const uint8_t *pixel
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–6: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–6: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–7: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–7: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_rgb565_scaled`
 
@@ -193,7 +193,7 @@ int32_t draw_rgb565_scaled(int32_t x,int32_t y,int32_t dst_w,int32_t dst_h,int32
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–6: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–6: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–7: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–7: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_round_rect`
 
@@ -225,7 +225,7 @@ int32_t draw_text(int32_t x,int32_t y,const char *text,uint32_t length,uint32_t 
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiii)i` | DRAW (1) | render | 1 | UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–6: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiii)i` | DRAW (1) | render | 1 | UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–7: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_text_box`
 
@@ -235,7 +235,7 @@ int32_t draw_text_box(int32_t x,int32_t y,int32_t w,int32_t h,const char *text,u
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiiii)i` | DRAW (1) | render | 1 | font_px ∈ [18, 24, 36, 48], align 0–2, UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–6: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiiiiii)i` | DRAW (1) | render | 1 | font_px ∈ [18, 24, 36, 48], align 0–2, UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–7: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 Level 5 可将 TINYRT_TEXT_WRAP 与原 align 值按位或。
 
@@ -459,7 +459,7 @@ int32_t kv_get(uint32_t key,int32_t fallback);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–6: 24 | 值或缺省值 / value or fallback；非法调用触发 trap / invalid use traps |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–7: 24 | 值或缺省值 / value or fallback；非法调用触发 trap / invalid use traps |
 
 ## `kv_set`
 
@@ -469,7 +469,7 @@ int32_t kv_set(uint32_t key,int32_t value);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–6: 24, i32 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–7: 24, i32 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `mic_close`
 
@@ -613,3 +613,25 @@ int32_t time_subscribe(uint32_t flags);
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
 | `(i)i` | CLOCK (8) | init | 3 | 0 取消 / disable, 1 分钟事件 / minute events | 0 成功 / success；−2 不可用 / unavailable；非法参数触发 trap / invalid arguments trap |
+
+## `wifi_configure`
+
+```c
+int32_t wifi_configure(const char *ssid,uint32_t ssid_len,const char *password,uint32_t password_len);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiii)i` | WIFI_CONFIG (2048) | init / event | 7 | SSID 1..32 bytes. Password 0 or 8..63 bytes, or 64 ASCII hex digits. No embedded NUL. Two zero lengths forget the saved network. Zero-length fields ignore the pointer. | 0 已接受保存或清除请求，后续事件轮询 wifi_status / accepted, poll wifi_status on subsequent events；−1 参数无效 / invalid；−2 忙或不可用 / busy or unavailable；越界地址或调用阶段错误触发 trap / invalid span or stage traps |
+
+A zero return accepts the requested change. Check wifi_status in a later event.
+
+## `wifi_status`
+
+```c
+int32_t wifi_status(void);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `()i` | WIFI_CONFIG (2048) | init / event | 7 | 读取配置写入和连接状态 / configuration write and connection status | 0 未配置 / unconfigured；1 已保存但未连接 / saved, offline；2 已连接 / online；3 正在保存或清除 / write pending；−2 最近写入失败或服务不可用 / last write failed or service unavailable；调用阶段错误触发 trap / wrong stage traps |

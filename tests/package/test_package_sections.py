@@ -32,7 +32,7 @@ class SectionEnvelope(unittest.TestCase):
         with patch.object(package,'abi_contract',return_value=contract):
             for source,permissions,declared,want in [
                     (WASM,0,1,1),(wasm,0,1,2),(WASM,64,1,3),(wasm,64,1,3),(wasm,64,4,4),
-                    (WASM,1024,1,6),(WASM,1088,1,6)]:
+                    (WASM,1024,1,6),(WASM,1088,1,6),(WASM,2048,1,7)]:
                 options=dict(KW,permissions=permissions,min_api_level=declared)
                 data=package.build_package(source,b'',**options)
                 self.assertEqual(struct.unpack_from('<I',data,184)[0],0 if want==1 else want)
@@ -43,6 +43,16 @@ class SectionEnvelope(unittest.TestCase):
                 package.validate_envelope(damaged)
             with self.assertRaisesRegex(ValueError,'exceeds the highest published API level'):
                 package.build_package(WASM,b'',**dict(KW,min_api_level=contract['api_level']+1))
+
+    def test_wifi_imports_require_wifi_config_permission_and_level_seven(self):
+        for name in (b'wifi_configure', b'wifi_status'):
+            record = b'\x01\x06tinyrt' + bytes([len(name)]) + name + b'\x00\x00'
+            wasm = WASM[:8] + bytes([2, len(record)]) + record
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(ValueError, 'missing permission'):
+                    package.build_package(wasm, b'', **dict(KW, permissions=1024))
+                data = package.build_package(wasm, b'', **dict(KW, permissions=2048))
+                self.assertEqual(package.validate_envelope(data)['min_api_level'], 7)
 
     def verify(self,raw):return package.validate_envelope(raw)
 

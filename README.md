@@ -167,7 +167,7 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 | `titles` | 可选。应用大厅的 `zh`、`ja`、`ko` 显示名，使用后最低 Level 为 5。 |
 | `version` | 1..4294967295 的整数；同 ID 的不同包会直接替换旧包并保留存档，设备不要求递增，上架要递增 |
 | `abi_version` | 当前只能为 1 |
-| `permissions` | 位掩码。DRAW=1、INPUT=2、STORAGE=4、CLOCK=8、AUDIO=16、HAPTIC=32、MIC=64、SENSOR=128、SYSTEM=256、ACCESSORY=512、NETWORK=1024。 |
+| `permissions` | 位掩码。DRAW=1、INPUT=2、STORAGE=4、CLOCK=8、AUDIO=16、HAPTIC=32、MIC=64、SENSOR=128、SYSTEM=256、ACCESSORY=512、NETWORK=1024、WIFI_CONFIG=2048。 |
 | `min_api_level` | 可选。SDK 取此值和导入、权限、字库及翻译要求的最高 Level，基线为 1。 |
 | `graphics` | 可选。immediate、raster 或 framebuffer，默认 immediate。 |
 | `memory_pages` | Level 1–3 为 1..16，Level 4–5 为 1..20。每页为 64 KiB。 |
@@ -180,6 +180,14 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 当前只支持section包格式1；应用`version`整数与平台版本独立。
 
 拒绝未知字段、重复 JSON 键、用 bool/小数代替整数、越界值和逃出应用目录的路径。编译器按代码和 16 KiB 栈选择初始内存，最大内存受清单限制。完整包没有单独的单包上限，资源计入总长；`pack` 只做 16 MiB 格式检查，安装时以目标宿主 HELLO 公布的包库数据区为准（S31 V2 为 3960 KiB）。更新同一应用需要再有一段同样大小的连续空闲区，超过数据区一半的包需先卸载再安装。使用 Level 4 扩展配额时须声明 `"min_api_level": 4` 或更高。宿主另行检查运行时总内存。
+
+### Wi-Fi 配置（Level 7）
+
+应用可以在自己的页面收集 SSID 和密码。在 `app.json` 的 `permissions` 中加入 WIFI_CONFIG（2048），从 init 或 event 调用 `wifi_configure(ssid, ssid_len, password, password_len)`。SSID 占 1 至 32 字节。开放网络传零长度密码，加密网络传 8 至 63 字节密码或 64 个 ASCII 十六进制字符。两个字段均不包含 NUL，长度按字节计算。调用 `wifi_configure(NULL, 0, NULL, 0)` 可清除已保存的网络。
+
+配置返回 0 表示宿主已接受后台写入或清除，−1 表示参数无效，−2 表示宿主忙或服务不可用。在后续事件中轮询 `wifi_status()`。3 表示写入或清除进行中，0 表示未配置，1 表示配置已保存、当前离线，2 表示已联网，−2 表示服务不可用或最近写入失败。应用在收到 1 时即可显示已保存。需要访问 HTTPS 时，再声明 NETWORK（1024）。
+
+桌面预览在本地模拟配置。默认初始状态为未配置，指定 `--https-response` 时初始状态为已连接。清除配置后可在同一会话重新配置，模拟器不会保存密码。
 
 ### HTTPS GET（Level 6）
 
