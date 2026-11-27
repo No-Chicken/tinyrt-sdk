@@ -181,13 +181,70 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 
 拒绝未知字段、重复 JSON 键、用 bool/小数代替整数、越界值和逃出应用目录的路径。编译器按代码和 16 KiB 栈选择初始内存，最大内存受清单限制。完整包没有单独的单包上限，资源计入总长；`pack` 只做 16 MiB 格式检查，安装时以目标宿主 HELLO 公布的包库数据区为准（S31 V2 为 3960 KiB）。更新同一应用需要再有一段同样大小的连续空闲区，超过数据区一半的包需先卸载再安装。使用 Level 4 扩展配额时须声明 `"min_api_level": 4` 或更高。宿主另行检查运行时总内存。
 
-### Wi-Fi 配置（Level 7）
+### 本次运行的 Wi-Fi 凭据（Level 7）
 
-应用可以在自己的页面收集 SSID 和密码。在 `app.json` 的 `permissions` 中加入 WIFI_CONFIG（2048），从 init 或 event 调用 `wifi_configure(ssid, ssid_len, password, password_len)`。SSID 占 1 至 32 字节。开放网络传零长度密码，加密网络传 8 至 63 字节密码或 64 个 ASCII 十六进制字符。两个字段均不包含 NUL，长度按字节计算。调用 `wifi_configure(NULL, 0, NULL, 0)` 可清除已保存的网络。
+应用在自己的页面获取 SSID 和密码，再调用 `wifi_configure(ssid, ssid_len, password, password_len)`。配置和查询状态需要 WIFI_CONFIG（2048），发起 HTTPS 请求还需要 NETWORK（1024）。同时使用这两组接口时，将 `app.json` 的 `permissions` 加上两位（合计 3072），可在 init 或 event 提供凭据。SSID 占 1 至 32 字节。开放网络传零长度密码，加密网络传 8 至 63 字节密码或 64 个 ASCII 十六进制字符。两个字段都按字节计长，且不能包含 NUL。
 
-配置返回 0 表示宿主已接受后台写入或清除，−1 表示参数无效，−2 表示宿主忙或服务不可用。在后续事件中轮询 `wifi_status()`。3 表示写入或清除进行中，0 表示未配置，1 表示配置已保存、当前离线，2 表示已联网，−2 表示服务不可用或最近写入失败。应用在收到 1 时即可显示已保存。需要访问 HTTPS 时，再声明 NETWORK（1024）。
+配置返回 0 表示本次运行的凭据已生效，−1 表示参数无效，−2 表示宿主忙或服务不可用。`wifi_status()` 返回 0 表示本次运行尚无凭据，1 表示已有凭据、当前离线，2 表示已联网，−2 表示服务不可用。`wifi_configure(0, 0, 0, 0)` 清除本次运行的凭据。退出或重新启动应用后，宿主也会清除它们。
 
-桌面预览在本地模拟配置。默认初始状态为未配置，指定 `--https-response` 时初始状态为已连接。清除配置后可在同一会话重新配置，模拟器不会保存密码。
+如果应用提供“记住网络”，需要另外声明 STORAGE（4），并自行把 SSID 和密码写入该 `app_id` 的存档。使用 `blob_write` 时，将凭据与其他存档字段一同编码。下次启动后，用 `blob_read` 读出并校验，再调用 `wifi_configure`。应用的“忘记网络”应同时移除存档中的凭据并清除本次运行的凭据。每个应用只能恢复自己保存的网络。
+
+下面是游戏已有一个 blob 时的写法。示例存档含已解锁关卡和可选网络字段。游戏更新关卡时也应读出整条记录，修改关卡后整体写回。已有其他存档布局的应用需要先迁移自己的版本。
+
+```c
+#include "tinyrt.h"
+
+typedef struct {
+    uint8_t ssid_len, password_len;
+    char ssid[32], password[64];
+} network_t;
+
+typedef struct {
+    uint8_t version, unlocked_stage;
+    network_t network;
+} game_save_t;
+
+static int load_game(game_save_t *save) {
+    int32_t n = blob_read(save, sizeof(*save));
+    if (n == 0) {
+        *save = (game_save_t){ .version = 1, .unlocked_stage = 1 };
+        return 0;
+    }
+    return n == (int32_t)sizeof(*save) && save->version == 1 ? 0 : -1;
+}
+
+// 在 tinyrt_init 中调用。返回负值时由应用处理存档错误或重新询问网络。
+static int restore_wifi(void) {
+    game_save_t save;
+    if (load_game(&save) < 0) return -1;
+    network_t *net = &save.network;
+    if (net->ssid_len > sizeof(net->ssid) ||
+        net->password_len > sizeof(net->password)) return -1;
+    if (net->ssid_len == 0) return net->password_len == 0 ? 0 : -1;
+    return wifi_configure(net->ssid, net->ssid_len, net->password, net->password_len);
+}
+
+// 表单先将 network_t 初始化为 {0}，再填入实际字节和长度。
+// 输入网络时传 &net 和“记住”选项。点“忘记网络”时传 (0, 0)。
+static int set_wifi(const network_t *net, int remember) {
+    if (net && (net->ssid_len == 0 || net->ssid_len > sizeof(net->ssid) ||
+                net->password_len > sizeof(net->password))) return -1;
+    int rc = net ? wifi_configure(net->ssid, net->ssid_len, net->password, net->password_len)
+                 : wifi_configure(0, 0, 0, 0);
+    if (rc < 0) return rc;
+
+    game_save_t save;
+    if (load_game(&save) < 0) return -1;
+    if (net && remember) save.network = *net;
+    else {
+        if (save.network.ssid_len == 0 && save.network.password_len == 0) return 0;
+        save.network = (network_t){0};
+    }
+    return blob_write(&save, sizeof(save)) == (int32_t)sizeof(save) ? 0 : -1;
+}
+```
+
+此例需要 NETWORK、WIFI_CONFIG、STORAGE 三项权限（合计 3076，另加游戏所需的绘图等权限）。未勾选“记住”时，新凭据仅在本次运行使用，存档中的旧网络字段会清空。`blob_write` 返回暂存的字节数。存档读写失败时，`set_wifi` 会报告错误，此时本次运行的配置可能已经生效。`blob_write(0, 0)` 会清空整个应用 blob，包括关卡记录。只需临时联网的应用可省去 STORAGE 和上面的存档逻辑，直接调用 `wifi_configure`。
 
 ### HTTPS GET（Level 6）
 
@@ -195,7 +252,7 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 
 在后续 event（如 CLOCK）中调用 `https_read(dst, capacity)`。返回非负数时得到完整响应的字节数，空响应为 0，宿主不追加 NUL。`TINYRT_HTTPS_PENDING` 表示请求进行中，等下一次事件再读。`TINYRT_HTTPS_SHORT_BUFFER` 可用更大缓冲区重试。返回 −1 时请求已结束，可重新请求。离开页面时可调用 `https_cancel()`，退出应用时运行时会释放请求。同时声明 MIC 与 NETWORK 的应用可使用音量和特征帧，原始 PCM 返回 −2。
 
-桌面预览可用 `run <应用目录> --https-response weather.json` 将本地文件作为请求结果，虚拟时钟推进后即可读取。省略该参数可验证离线分支，此时 `https_get` 返回 −2。
+桌面预览从无凭据状态启动。`run <应用目录> --https-response weather.json` 设置本地响应体。Guest 在本次运行调用 `wifi_configure` 后才能发起模拟请求，读取响应需等待虚拟时钟推进。省略响应文件可验证离线分支。固件 0.4.13 与配套预览器运行仅声明 NETWORK 的旧 Level 6 包时，`https_get` 会因本次运行缺少凭据返回 −2。要恢复联网，更新应用并重新打包为 Level 7，声明 WIFI_CONFIG 和 NETWORK，在请求前提供凭据。
 
 ### 中文与多语言（Level 5）
 

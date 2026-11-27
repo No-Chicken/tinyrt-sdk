@@ -4,8 +4,8 @@
   "platform": "windows-x64",
   "engine": "WAMR classic interpreter",
   "wamr_commit": "25bd7eb63e828e4bd242cc9b38d260b4b31c6605",
-  "sha256": "88858f375a18943d787bbe15a1fe766094493c481c33b2c02593d1c23efab1f4",
-  "size": 441856,
-  "core_revision": "f11411dba23d9bb935b29cc1a1df9b2a56ce01ca",
+  "sha256": "0e3ebbef11bb425e1fb6ec4c598edea3edde77df0e9987b17be94f97565aedd0",
+  "size": 442368,
+  "core_revision": "47210bd0597474208221986c7d4e503015ae8d4f",
   "build_script_sha256": "024f445f38e95b615d62a4b9072404491f0c953227cc69daae205b333367b2a7"
 }

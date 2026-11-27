@@ -258,7 +258,7 @@ def main(argv=None):
     preview_cmd.add_argument('--frames',default='0,330');preview_cmd.add_argument('--output',type=Path)
     preview_cmd.add_argument('--runner',type=Path)
     preview_cmd.add_argument('--locale',choices=('en','zh','ja','ko'),help='preview system language on a Level 5 runner')
-    preview_cmd.add_argument('--https-response',type=Path,help='local fixture body for Level 6 HTTPS GET (0..8192 bytes)')
+    preview_cmd.add_argument('--https-response',type=Path,help='local HTTPS response body (0..8192 bytes); guest must supply Wi-Fi credentials for this session')
     preview_cmd.add_argument('--mic',type=Path,help='16 kHz mono PCM16 WAV for microphone input')
     preview_cmd.add_argument('--step-ms',type=int,help='explicit fixed CLOCK injection; default honors guest clock_interval')
     pack=commands.add_parser('pack',help='package a built app; compiles AOT for the target by default')

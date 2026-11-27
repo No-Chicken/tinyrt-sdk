@@ -407,7 +407,7 @@ int32_t https_get(const char *url,uint32_t length);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | NETWORK (1024) | init / event | 6 | 单个异步 HTTPS GET，URL ≤ 512 ASCII bytes，响应 ≤ 8192 bytes / one outstanding request | 0 接受，−1 URL 无效，−2 忙或离线 / accepted, invalid URL, busy or unavailable |
+| `(ii)i` | NETWORK (1024) | init / event | 6 | 单个异步 HTTPS GET，URL ≤ 512 ASCII bytes，响应 ≤ 8192 bytes / one outstanding request | 0 接受，−1 URL 无效，−2 本会话无凭据、忙或离线 / accepted, invalid URL, no session credentials or unavailable |
 
 ## `https_read`
 
@@ -622,9 +622,9 @@ int32_t wifi_configure(const char *ssid,uint32_t ssid_len,const char *password,u
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiii)i` | WIFI_CONFIG (2048) | init / event | 7 | SSID 1..32 bytes. Password 0 or 8..63 bytes, or 64 ASCII hex digits. No embedded NUL. Two zero lengths forget the saved network. Zero-length fields ignore the pointer. | 0 已接受保存或清除请求，后续事件轮询 wifi_status / accepted, poll wifi_status on subsequent events；−1 参数无效 / invalid；−2 忙或不可用 / busy or unavailable；越界地址或调用阶段错误触发 trap / invalid span or stage traps |
+| `(iiii)i` | WIFI_CONFIG (2048) | init / event | 7 | SSID 1..32 bytes. Password 0 or 8..63 bytes, or 64 ASCII hex digits. No embedded NUL. Two zero lengths clear the current session. The host keeps credentials only in session RAM. Zero-length fields ignore the pointer. | 0 本会话已配置或清除 / applied to current session；−1 参数无效 / invalid；−2 忙或不可用 / busy or unavailable；越界地址或调用阶段错误触发 trap / invalid span or stage traps |
 
-A zero return accepts the requested change. Check wifi_status in a later event.
+Session RAM only. Both lengths zero clear the current app session.
 
 ## `wifi_status`
 
@@ -634,4 +634,4 @@ int32_t wifi_status(void);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `()i` | WIFI_CONFIG (2048) | init / event | 7 | 读取配置写入和连接状态 / configuration write and connection status | 0 未配置 / unconfigured；1 已保存但未连接 / saved, offline；2 已连接 / online；3 正在保存或清除 / write pending；−2 最近写入失败或服务不可用 / last write failed or service unavailable；调用阶段错误触发 trap / wrong stage traps |
+| `()i` | WIFI_CONFIG (2048) | init / event | 7 | 读取当前应用会话的连接状态 / current session only | 0 未配置 / unconfigured；1 已配置但未连接 / configured, offline；2 已连接 / online；−2 服务不可用 / unavailable；调用阶段错误触发 trap / wrong stage traps |
