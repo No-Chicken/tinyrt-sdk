@@ -54,19 +54,22 @@ async def read_windows_pin():
     finally:
         sys.stdout.write('\n');sys.stdout.flush()
 
-async def windows_pair(address, pin=None, *, pin_reader=None):
+async def windows_pair(address, pin=None, *, pin_reader=None, device_information=None):
     from winrt.windows.devices.bluetooth import BluetoothLEDevice
     from winrt.windows.devices.enumeration import (DevicePairingKinds,
         DevicePairingProtectionLevel, DevicePairingResultStatus)
     from bleak.backends.winrt.util import assert_mta
     await assert_mta()
-    device=await BluetoothLEDevice.from_bluetooth_address_async(int(address.replace(':',''),16))
-    if device is None:
-        raise RuntimeError('Windows could not locate the badge; keep it advertising, '
-                           'run tinyrt_push.py --scan once, then retry this address. '
-                           'No pairing or reset was attempted.')
+    device=None
     try:
-        pairing=device.device_information.pairing
+        if device_information is None:
+            device=await BluetoothLEDevice.from_bluetooth_address_async(int(address.replace(':',''),16))
+            if device is None:
+                raise RuntimeError('Windows could not locate the badge; keep it advertising, '
+                                   'run tinyrt_push.py --scan once, then retry this address. '
+                                   'No pairing or reset was attempted.')
+            device_information=device.device_information
+        pairing=device_information.pairing
         if pairing.is_paired:return
         custom=pairing.custom;loop=asyncio.get_running_loop();tasks=set()
         # Store the exception as a result: a cancelled pairing cannot leave an
@@ -128,7 +131,8 @@ async def windows_pair(address, pin=None, *, pin_reader=None):
                     if not task.done():task.cancel()
                 if pending:await asyncio.gather(*pending,return_exceptions=True)
                 handler_failure.cancel()
-    finally:device.close()
+    finally:
+        if device is not None:device.close()
 
 def info_json(raw):
     if len(raw)!=72:raise ValueError('invalid directory record')

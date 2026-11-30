@@ -123,6 +123,14 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(manifest['package']['memory_pages'], 20)
         self.assertEqual(manifest['package']['budget'], 125000)
 
+    def test_release_accepts_remote_input_permission_and_records_level_eight(self):
+        self.manifest.update(permissions=7179, min_api_level=8)
+        self.write_json('app.json', self.manifest)
+        archive = Path(self.run_release()['zip'])
+        manifest = self.release.validate_bundle(archive.read_bytes())
+        self.assertEqual(manifest['package']['permissions'], 7179)
+        self.assertEqual(manifest['package']['min_api_level'], 8)
+
     def test_required_negative_inputs_fail_before_build(self):
         cases = [('missing changelog', 'CHANGELOG.md'), ('unknown field', 'unknown'),
                  ('late screenshot', 'late'), ('wrong device size', 'device'),

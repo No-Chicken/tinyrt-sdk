@@ -114,6 +114,15 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(args.completed, 1)
         self.assertEqual(self.custom.request, (Kinds.PROVIDE_PIN, Protection.ENCRYPTION_AND_AUTHENTICATION))
         self.assertTrue(self.custom.removed and self.device.closed)
+    async def test_discovered_endpoint_pairs_without_opening_another_ble_device(self):
+        args = FakeArgs()
+        custom = FakeCustom(args)
+        record = SimpleNamespace(pairing=SimpleNamespace(is_paired=False, custom=custom))
+        with patch.dict(sys.modules, fake_modules(None)):
+            await push.windows_pair('DC:AA:BB:CC:DD:EE', '123456', device_information=record)
+        self.assertEqual(args.accepted, '123456')
+        self.assertEqual(custom.request, (Kinds.PROVIDE_PIN, Protection.ENCRYPTION_AND_AUTHENTICATION))
+        self.assertTrue(custom.removed)
     async def test_eof_input_error_reaches_caller(self):
         args = FakeArgs()
         with patch.object(push, "read_windows_pin", side_effect=EOFError("PIN input stream closed")):

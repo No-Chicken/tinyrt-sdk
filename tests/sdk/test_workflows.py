@@ -42,10 +42,20 @@ class SDKTests(unittest.TestCase):
     def test_accepts_valid_manifest(self):
         self.assertEqual(self.sdk.load_manifest(self.manifest())['app_id'], 'demo.test')
 
+    def test_wifi_input_template_creates_an_independent_level8_project(self):
+        project=self.project/'network-demo'
+        self.cli('new',project,'--template','wifi_input','--title','我的网络')
+        app=self.sdk.load_manifest(project)
+        self.assertEqual((app['app_id'],app['title'],app['min_api_level'],app['permissions']),
+                         ('network-demo','我的网络',8,7179))
+        self.assertTrue((project/app['font']['source']).is_file())
+        self.assertIn('SIL OPEN FONT LICENSE',(project/app['font']['license']).read_text(encoding='utf-8'))
+        self.assertFalse(any((project/name).exists() for name in ('build','release','zig-cache')))
+
     def test_rejects_policy_and_type_violations(self):
         cases = [('app_id',''),('app_id','A'),('app_id','x'*32),('title',''),('title','中'*22),
                  ('title','a\0b'),('version',0),('version',2**32),('version',True),('version',1.5),
-                 ('abi_version',2),('permissions',4096),('permissions',-1),('memory_pages',0),
+                 ('abi_version',2),('permissions',8192),('permissions',-1),('memory_pages',0),
                  ('memory_pages',17),('budget',0),('budget',100001),('sources',[]),
                  ('sources',['../outside.c']),('sources',['/absolute.c']),
                  ('sources',['main.c','main.c']),('assets','../outside.bin'),

@@ -54,6 +54,23 @@ class SectionEnvelope(unittest.TestCase):
                 data = package.build_package(wasm, b'', **dict(KW, permissions=2048))
                 self.assertEqual(package.validate_envelope(data)['min_api_level'], 7)
 
+    def test_remote_input_permission_probe_and_level(self):
+        for name in (b'link_open', b'link_close', b'link_status', b'text_prompt', b'text_read'):
+            record=b'\x01\x06tinyrt'+bytes([len(name)])+name+b'\x00\x00'
+            wasm=WASM[:8]+bytes([2,len(record)])+record
+            with self.subTest(name=name):
+                data=package.build_package(wasm,b'',**dict(KW,permissions=4096))
+                self.assertEqual(package.validate_envelope(data)['min_api_level'],8)
+                if name==b'link_open':
+                    self.assertEqual(package.required_api_level(wasm,0),8)
+                else:
+                    with self.assertRaisesRegex(ValueError,'missing permission'):
+                        package.required_api_level(wasm,0)
+                damaged=bytearray(data)
+                struct.pack_into('<I',damaged,184,7)
+                with self.assertRaisesRegex(ValueError,'lower API level'):
+                    package.validate_envelope(damaged)
+
     def verify(self,raw):return package.validate_envelope(raw)
 
     def test_table_header_padding_and_tail_rejections(self):

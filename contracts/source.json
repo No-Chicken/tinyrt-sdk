@@ -1,10 +1,10 @@
 {
-  "core_revision": "47210bd0597474208221986c7d4e503015ae8d4f",
+  "core_revision": "9d9f3f44a290bfa2166b500c87e8a45bd5a6d4b8",
   "files": {
-    "abi-v1.json": "8495b42c593fe06b5c7a71586738021552b9a797e5654044e9520293ff7f0527",
+    "abi-v1.json": "1b2a55a2812103b7abe3e203eaa03a7c676d03f381f2484eb1c06888cc63b0c8",
     "guest-gfx-v1.h": "707079cca96a30cc0f9685876dc491df74a9189a00fbaf0b41126813df447a43",
-    "guest-v1.h": "c9a72195e2e6d02f3150c35aae5c901840cd392fcf6ebb1cc5ef7b85d6b67aea",
-    "wire-v1.json": "6f2e23fcd645e9454a640d45fe32ff6bd4f73119c29623ea4bb2596c82703290"
+    "guest-v1.h": "a7e829716b75f13990fd0cbb2e97adf86f28e5ebb4325d8a82b0bece6bdef374",
+    "wire-v1.json": "d6dff7a0e802c61ae1bfbc77e450433b9fa31bf2f19658f2592664fdf3b80640"
   },
   "format_version": 1
 }

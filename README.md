@@ -43,7 +43,7 @@ ZIP 包含应用包、封面、截图、README、CHANGELOG、LICENSES、清单�
 release 默认为 wasm-aot，`--target` 选择 AOT 设备目标（默认 `esp32s31`，使用仓库内 `tools/toolchains/esp32s31/windows-x64/wamrc.exe`）。
 `--output` 指定输出目录。`.wasm` 用于编译和桌面预览，AOT 包内保留源 Wasm 供复编译比对。S31 安装要求兼容的 AOT section。
 失败保留此前完整交付件；诊断报告写入应用 `build/release-report.json`（安全可写时）。
-三个 `new` 模板均带齐发布资料和占位封面，创建后即可运行 release。新建时排除 build、release、zig-cache 和 Python 缓存。
+每个 `new` 模板都带有发布资料和占位封面，可在项目目录运行发布流程。新建时排除 build、release、zig-cache 和 Python 缓存。
 
 `pack` 输出供设备安装的 `.trpkg`；上传网站使用 `release` 输出的 ZIP，例如 `examples/puff/release/puff-v<version>-wasm-aot.zip`。ZIP 由工具统一生成清单、文件摘要和校验结果。
 
@@ -90,7 +90,9 @@ python tools/tinyrt.py pack my-game
 python tools/tinyrt.py validate my-game/build/my-game.trpkg
 ```
 
-`new` 创建尚不存在的目录；默认模板为 `minimal`，`game` 提供触摸、时钟、帧缓冲与缩放，`watchface` 演示本地时间和分钟事件（需要 ABI 1.3、固件 0.4.0 及以上）。`build` 编译清单中的 C 文件，产物为 `build/<app_id>.wasm`；`pack` 默认读取此文件并写入 `build/<app_id>.trpkg`。`--output` 自定义输出，`pack --wasm` 选择既有 Wasm。输出后缀、魔数和链接目标受检查，不能覆盖源文件、清单或资源；损坏产物需选择新路径。
+`templates/` 收录供开发者创建项目、复用或改造的功能起点。`examples/` 收录可直接运行、独立使用或游玩的完整应用。
+
+`new` 创建尚不存在的目录；默认模板为 `minimal`，`game` 提供触摸、时钟、帧缓冲与缩放，`watchface` 演示本地时间和分钟事件（需要 ABI 1.3、固件 0.4.0 及以上），`wifi_input` 提供外部文本输入和 Wi-Fi 连接检查（需要 ABI 1.8）。`build` 编译清单中的 C 文件，产物为 `build/<app_id>.wasm`；`pack` 默认读取此文件并写入 `build/<app_id>.trpkg`。`--output` 自定义输出，`pack --wasm` 选择既有 Wasm。输出后缀、魔数和链接目标受检查，不能覆盖源文件、清单或资源；损坏产物需选择新路径。
 
 `app.json` 可选 `"cover": "cover.png"`，输入为单帧 210×210 PNG，最多 64 KiB。`pack` 将其转换为 cover section，内含 210/150 两档 RGB565；整包增加 133232 字节，计入整包长度。透明区使用大厅底色 `#101418`。封面独立于 Guest resources，完整字节格式见 [包规格](https://github.com/No-Chicken/tinyrt/blob/main/specs/package.md)。 手机封面分块读取、设备确认 token 与空间预检字段见 [手机应用管理](https://github.com/No-Chicken/tinyrt/blob/main/specs/mobile-management.md)。
 
@@ -180,6 +182,14 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 当前只支持section包格式1；应用`version`整数与平台版本独立。
 
 拒绝未知字段、重复 JSON 键、用 bool/小数代替整数、越界值和逃出应用目录的路径。编译器按代码和 16 KiB 栈选择初始内存，最大内存受清单限制。完整包没有单独的单包上限，资源计入总长；`pack` 只做 16 MiB 格式检查，安装时以目标宿主 HELLO 公布的包库数据区为准（S31 V2 为 3960 KiB）。更新同一应用需要再有一段同样大小的连续空闲区，超过数据区一半的包需先卸载再安装。使用 Level 4 扩展配额时须声明 `"min_api_level": 4` 或更高。宿主另行检查运行时总内存。
+
+### 外部文本输入（Level 8）
+
+应用在清单中声明 REMOTE_INPUT（4096），用 `text_prompt` 发布最多四个字段。pogo 外设可直接输入。需要 BLE 时调用 `link_open(TINYRT_LINK_BLE)`，它需要已绑定设备，窗口忙或未绑定时返回 −2。未声明该权限的 Level 8 应用调用 `link_open` 返回 −1。
+
+`TINYRT_EV_TEXT`（14）在 x、y、arg 中给出字段号、UTF-8 字节数与来源（0 pogo，1 BLE）。在该回调中调用 `text_read`，缓冲过短可在回调结束前重试。`TINYRT_EV_LINK`（15）的 x 表示关闭、广播、已认证或会话活动（0～3）。两种事件由权限控制。
+
+运行 `python tools/tinyrt.py new my-network --template wifi_input --title "Wi-Fi 输入"` 创建配网项目，清单中的应用 ID 默认取自新目录名。模板包含接受外部输入、设置会话网络和读取 HTTPS 响应的完整流程。详见 [Wi-Fi 输入模板](templates/wifi_input/README.md)。
 
 ### 本次运行的 Wi-Fi 凭据（Level 7）
 
@@ -373,10 +383,10 @@ python scripts/sync_contracts.py --core path/to/tinyrt --check
 
 ## Linux 和 macOS 桌面工具链
 
-在与 SDK 配套的 core 仓库中，检出 SDK `contracts/source.json` 指定的 core revision，初始化 `third_party/wamr` 子模块，用 CMake、Ninja 和本机 C/C++ 编译器生成桌面 runner。macOS 构建需要 Xcode Command Line Tools 的系统头文件。
+在与 SDK 配套的 core 仓库中，检出 SDK `contracts/source.json` 指定的 core revision。从 core 根目录按锁文件获取 WAMR，再用 CMake、Ninja 和本机 C/C++ 编译器生成桌面 runner。`third_party/wamr` 已有对应版本的干净源码时，可跳过获取步骤。macOS 构建需要 Xcode Command Line Tools 的系统头文件。
 
 ```sh
-git submodule update --init third_party/wamr
+python3 scripts/fetch_wamr.py
 python3 tools/toolchain/build.py --runner-only --work build-tools --jobs 4
 export TINYRT_RUNNER="$PWD/build-tools/runner-build/tinyrt-run"
 ```

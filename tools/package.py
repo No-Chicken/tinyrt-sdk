@@ -69,7 +69,7 @@ def wasm_imports(raw, permissions, abi=None):
     if raw[:8] != b'\0asm\1\0\0\0': raise ValueError('invalid Wasm header')
     if abi is None:
         abi = abi_contract()
-    allowed = {item['name']: item['permission'] for item in abi['imports']}
+    allowed = {item['name']: item for item in abi['imports']}
     source = WasmReader(raw[8:]); names = []; seen = False
     while source.pos < len(source.raw):
         kind = source.byte(); content = WasmReader(source.take(source.uint()))
@@ -83,8 +83,9 @@ def wasm_imports(raw, permissions, abi=None):
             if module != 'tinyrt' or name not in allowed or kind != 0:
                 raise ValueError('unsupported Wasm import: '+module+'.'+name)
             content.uint()  # function type index; runtime checks the signature.
-            if allowed[name] & permissions != allowed[name]:
-                raise ValueError(f'缺少权限：{name} 需要 app.json 的 permissions 包含 {allowed[name]}（missing permission for Wasm import: {name}）')
+            required = allowed[name]['permission']
+            if required & permissions != required and not allowed[name].get('permission_probe'):
+                raise ValueError(f'缺少权限：{name} 需要 app.json 的 permissions 包含 {required}（missing permission for Wasm import: {name}）')
             names.append(name)
         if content.pos != len(content.raw): raise ValueError('trailing Wasm import bytes')
     return sorted(set(names))

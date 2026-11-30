@@ -118,8 +118,8 @@
         "permissions": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4095,
-          "$comment": "Bits 0..11 are assigned through ABI 1 Level 7. Verify each set bit against the permissions table in contracts/abi-v1.json."
+          "maximum": 8191,
+          "$comment": "Bits 0..12 are assigned through ABI 1 Level 8. Verify each set bit against the permissions table in contracts/abi-v1.json."
         },
         "memory_pages": {
           "type": "integer",

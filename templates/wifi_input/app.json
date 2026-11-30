@@ -1,0 +1,17 @@
+{
+  "app_id": "my-app",
+  "title": "Wi-Fi 输入",
+  "version": 1,
+  "abi_version": 1,
+  "min_api_level": 8,
+  "permissions": 7179,
+  "memory_pages": 2,
+  "budget": 100000,
+  "sources": ["main.c"],
+  "cover": "cover.png",
+  "font": {
+    "source": "input-status.ttf",
+    "sizes": [24],
+    "license": "OFL.txt"
+  }
+}

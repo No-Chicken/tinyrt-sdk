@@ -1,0 +1,17 @@
+{
+  "summary": "通过外设输入 Wi-Fi 名称和密码，检查本次会话的网络连接。",
+  "category": "tool",
+  "tags": ["Wi-Fi", "BLE"],
+  "controls": ["在已绑定的电脑或 pogo 外设上输入网络名称和密码。", "查看联网结果，使用宿主的返回操作退出。"],
+  "publisher_display": "Developer",
+  "release_notes": "v1：外部输入与 HTTPS 连接检查。",
+  "full_bleed": true,
+  "rights": {
+    "status": "unverified",
+    "note": "代码、封面来源和字体许可见 LICENSES.md。"
+  },
+  "device_verified": false,
+  "screenshots": [
+    {"at_ms": 0, "caption": "等待连接"}
+  ]
+}
