@@ -1,5 +1,18 @@
 # TinyRT SDK 更新记录
 
+## 0.4.5 — 2026-12-01
+
+- 支持固件 0.4.18 的 ABI 1 Level 9 网络，均使用 NETWORK 权限。
+  - 句柄式 HTTP(S)：最多 2 个请求同时进行。支持任意方法和请求头，流式读取正文（总量不限，适合 SSE 和大文件），流式上传请求体（定长或分块），读取响应头。
+  - WebSocket：最多 2 条连接，整条消息 ≤ 64 KiB。
+  - TCP/TLS/UDP 套接字：最多 2 个。
+  - `net_timeout` 设置总时限和空闲时限。
+  - 76 字节 `sys_info` 记录提供 Wi-Fi MAC。
+- Level 9 焦点式文本输入（REMOTE_INPUT）：`text_focus`/`text_blur`/`text_set`/`text_value` 与事件 `TINYRT_EV_EDIT`（16），可与已绑定的手机或电脑实时双向同步，宿主自动开关 BLE 输入窗口。桌面预览新增 `edit` 命令。
+- 取消 NETWORK 与麦克风原始 PCM 的互斥。
+- 桌面预览模拟 HTTP 响应，WebSocket 和套接字模拟回显服务器。
+- 合约快照的 core_revision 暂为 pending，Core 提交后运行 `python scripts/sync_contracts.py --core ../tinyrt --revision <commit>` 固定。
+
 ## 0.4.4 — 2026-11-30
 
 - 支持固件 0.4.17 的 ABI 1 Level 8。具有 REMOTE_INPUT 权限的前台应用可通过已绑定的 BLE 设备或 pogo 文本外设接收字段。打包、发布 ZIP 和桌面预览均支持新接口。

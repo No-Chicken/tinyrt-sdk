@@ -169,7 +169,7 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 | `titles` | 可选。应用大厅的 `zh`、`ja`、`ko` 显示名，使用后最低 Level 为 5。 |
 | `version` | 1..4294967295 的整数；同 ID 的不同包会直接替换旧包并保留存档，设备不要求递增，上架要递增 |
 | `abi_version` | 当前只能为 1 |
-| `permissions` | 位掩码。DRAW=1、INPUT=2、STORAGE=4、CLOCK=8、AUDIO=16、HAPTIC=32、MIC=64、SENSOR=128、SYSTEM=256、ACCESSORY=512、NETWORK=1024、WIFI_CONFIG=2048。 |
+| `permissions` | 位掩码。DRAW=1、INPUT=2、STORAGE=4、CLOCK=8、AUDIO=16、HAPTIC=32、MIC=64、SENSOR=128、SYSTEM=256、ACCESSORY=512、NETWORK=1024、WIFI_CONFIG=2048、REMOTE_INPUT=4096。 |
 | `min_api_level` | 可选。SDK 取此值和导入、权限、字库及翻译要求的最高 Level，基线为 1。 |
 | `graphics` | 可选。immediate、raster 或 framebuffer，默认 immediate。 |
 | `memory_pages` | Level 1–3 为 1..16，Level 4–5 为 1..20。每页为 64 KiB。 |
@@ -190,6 +190,28 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 `TINYRT_EV_TEXT`（14）在 x、y、arg 中给出字段号、UTF-8 字节数与来源（0 pogo，1 BLE）。在该回调中调用 `text_read`，缓冲过短可在回调结束前重试。`TINYRT_EV_LINK`（15）的 x 表示关闭、广播、已认证或会话活动（0～3）。两种事件由权限控制。
 
 运行 `python tools/tinyrt.py new my-network --template wifi_input --title "Wi-Fi 输入"` 创建配网项目，清单中的应用 ID 默认取自新目录名。模板包含接受外部输入、设置会话网络和读取 HTTPS 响应的完整流程。详见 [Wi-Fi 输入模板](templates/wifi_input/README.md)。
+
+### 焦点式文本输入（Level 9）
+
+Level 9 用“焦点”取代 Level 8 的字段表单：应用自己画输入框，用户点中某个框时调用 `text_focus`，已绑定的手机或电脑上唯一的输入框立即切到这个框，两端实时双向同步。仍使用 REMOTE_INPUT（4096）权限，不需要调用 `link_open`/`link_close`，宿主随焦点自动开关 BLE 输入窗口。
+
+- `text_focus(flags, max, hint, hint_len, text, text_len, caret)`：声明或切换焦点。flags 可取 `TINYRT_TEXT_SECRET`（双端密文，宿主不回显内容）、`TINYRT_TEXT_MULTILINE`（允许换行），以及一个键盘类型 `TINYRT_TEXT_KIND_TEXT/NUMBER/URL/ASCII`。max 为 1..256 字节，hint 是编辑端的标签（≤ 32 字节），text 是框里已有的内容，caret 为 −1 表示末尾。返回 0 表示已有编辑端可用，−2 表示没有已绑定设备（本地焦点照常有效，可改用屏幕键盘），−1 表示参数无效。
+- `TINYRT_EV_EDIT`（16）：编辑端每次改动都会触发，最多每秒 20 次，最后的值和完成动作一定送达。x 为光标字节位置，y 为当前值字节数；arg 低 4 位为来源（0 pogo，1 BLE），另有 `TINYRT_EDIT_COMMIT`（点了完成）、`TINYRT_EDIT_CANCEL`、`TINYRT_EDIT_FOCUS_LOST`（编辑端断开）。
+- `text_value(buf, cap)`：随时读取当前完整值，可多次读取。
+- `text_set(text, len, caret)`：屏幕键盘或清空按钮改了内容时推送给编辑端。
+- `text_blur()`：退出输入态；应用退出时宿主自动执行。
+
+```c
+/* 点中 API Key 输入框 */
+text_focus(TINYRT_TEXT_SECRET | TINYRT_TEXT_KIND_ASCII, 128, "API Key", 7, key, key_len, -1);
+/* 事件里 */
+if (kind == TINYRT_EV_EDIT) {
+    key_len = text_value(key, sizeof key);           /* 重画输入框 */
+    if (arg & TINYRT_EDIT_COMMIT) { text_blur(); save_key(); }
+}
+```
+
+电脑联调：在固件仓库根目录运行 `python esp32/tools/dev/ble_input.py --focus`。编辑端协议公开在固件仓库的 `esp32/components/acc_proto/PROTOCOL.md`（「焦点式文本」一节），手机端按它实现即可。桌面预览可用 `edit <flags> <caret> <十六进制值>` 命令模拟编辑端（flags：1 COMMIT、2 CANCEL、4 FOCUS_LOST），runner 会打印应用调用 `text_focus`/`text_set`/`text_blur` 时传入的参数。
 
 ### 本次运行的 Wi-Fi 凭据（Level 7）
 
@@ -256,11 +278,56 @@ static int set_wifi(const network_t *net, int remember) {
 
 此例需要 NETWORK、WIFI_CONFIG、STORAGE 三项权限（合计 3076，另加游戏所需的绘图等权限）。未勾选“记住”时，新凭据仅在本次运行使用，存档中的旧网络字段会清空。`blob_write` 返回暂存的字节数。存档读写失败时，`set_wifi` 会报告错误，此时本次运行的配置可能已经生效。`blob_write(0, 0)` 会清空整个应用 blob，包括关卡记录。只需临时联网的应用可省去 STORAGE 和上面的存档逻辑，直接调用 `wifi_configure`。
 
+### 网络（Level 9）
+
+需要 POST、流式响应、WebSocket 或原始套接字的应用，在 `app.json` 中把 `min_api_level` 设为 9，权限仍用 NETWORK（1024）。联网前像 Level 7 一样先用 `wifi_configure` 提供本次运行的凭据。固件 0.4.18 起，应用运行期间 Wi-Fi 保持连接，退出后关闭。
+
+**通用约定**
+- 打开类调用返回句柄 1..N。0 表示句柄已用完，−1 表示参数无效，−2 表示本次运行没有凭据或服务不可用。句柄只在本次运行有效，退出应用时宿主会全部关闭。
+- 读取类调用从不等待网络。在事件里轮询，通常每 20 ms 一个时钟事件（`clock_interval(20)`）。没有数据时返回 `TINYRT_NET_PENDING`（−3），缓冲区不够时返回 `TINYRT_NET_SHORT_BUFFER`（−4）。
+- 请求头写成若干 `"Name: value\r\n"` 行，最多 2048 字节。URL 最多 2048 字节，可用明文 `http://`、`ws://`，也可用 `https://`、`wss://`（校验服务器证书）。
+- `net_timeout(total_ms, idle_ms)` 设置之后新打开连接的超时。total 为整个请求的时限，0 表示不限；idle 为单次等待数据的上限。默认分别为 120 s 和 30 s。大模型流式输出建议设为 `net_timeout(0, 60000)`。
+
+**HTTP(S)**：每次运行最多 2 个请求同时进行
+- `http_request(method, url, url_len, headers, headers_len, body, body_len)`：method 可用 `TINYRT_HTTP_GET/POST/PUT/DELETE/PATCH/HEAD`。body 至多 64 KiB。宿主最多跟随 5 次跳转。
+- 跳转支持相对地址。HTTPS 只跳往 HTTPS。协议、主机或端口变化后，应用请求头中只转发 `Accept` 和 `Content-Type`。流式上传遇到需要重发正文的跳转时，`http_status` 返回该 3xx 状态码，应用可读取 `Location` 再决定是否重新上传。
+- `http_status(h)`：收到响应头后返回状态码，之前返回 −3，失败返回 −1。
+- `http_header(h, "Content-Type", 12, buf, cap)`：读取最终响应头，名称不区分大小写；没有此头时返回 −2。
+- `http_read(h, buf, cap)`：流式读取正文，每次返回本次拿到的字节数（缓冲区至多 64 KiB），正文结束时返回 0，失败返回 −1。正文总量不限。宿主缓冲约 32 KiB，读满后暂停接收，所以应用要持续读取。
+- 流式上传：method 或上 `TINYRT_HTTP_STREAM_BODY`，`body_len` 填总长度（填 0 表示分块传输）。之后反复调用 `http_write(h, data, len)`，返回实际接受的字节数，0 表示缓冲满了、稍后重试；最后调用 `http_write(h, 0, 0)` 结束正文。适合上传录音、大文件或边录边传。
+- `http_close(h)`：读完或中途放弃时都要调用，释放句柄。
+
+```c
+/* 流式调用大模型（SSE），边收边显示 */
+static const char hdr[] = "Authorization: Bearer <key>\r\nContent-Type: application/json\r\n";
+net_timeout(0, 60000);
+int32_t h = http_request(TINYRT_HTTP_POST, url, url_len, hdr, sizeof hdr - 1, json, json_len);
+/* 时钟事件里： */
+int32_t n = http_read(h, buf, sizeof buf);   /* >0 追加并解析 "data: ..." 行；-3 稍后；0 结束 */
+if (n == 0 || n == -1) http_close(h);
+```
+
+**WebSocket**：每次运行最多 2 条连接
+- `ws_open(url, url_len, headers, headers_len)`：打开连接，`ws_state(h)` 依次返回 `TINYRT_NET_CONNECTING`、`TINYRT_NET_OPEN`、`TINYRT_NET_CLOSED`。
+- `ws_send(h, TINYRT_WS_TEXT 或 TINYRT_WS_BINARY, data, len)`：发送整条消息（≤ 64 KiB）。返回 0 表示已入队，1 表示尚未连接或队列已满。
+- `ws_recv(h, buf, cap, &type)`：取一条完整消息。接收队列最多 128 条或 256 KiB，超出时丢弃最早的消息。
+- 断开后先 `ws_close(h)`，再重新 `ws_open`。
+
+**套接字**：每次运行最多 2 个
+- `sock_open(TINYRT_SOCK_TCP / TINYRT_SOCK_TLS / TINYRT_SOCK_UDP, host, host_len, port)`：host 可以是域名或 IP。可用于 MQTT、自定义协议、UDP 语音等。
+- TCP/TLS：`sock_send` 返回接受的字节数，0 表示缓冲满；`sock_recv` 读取字节流，连接关闭且数据读完后返回 −1。
+- UDP：`sock_send` 发送整个数据报（≤ 1472 字节）；`sock_recv` 每次取一个数据报，缓冲区不够时返回 −4 并保留该数据报。
+- `sock_close(h)` 释放句柄。
+
+**本机信息**：Level 9 应用可传入 76 字节的 `tinyrt_sys_info_v9_t`，`wifi_mac` 为本机 Wi-Fi STA MAC，可作为设备标识。
+
+**桌面预览**：`http_request` 一个虚拟毫秒后返回状态 200，正文为 `--https-response` 指定的文件，按 1 KiB 分段读出；上传的数据会被丢弃，响应头只提供 `Content-Type`。WebSocket 和套接字都模拟回显服务器，发送的内容会原样收回。
+
 ### HTTPS GET（Level 6）
 
 天气、行情等应用在 `permissions` 加入 NETWORK（1024）。在 init 或 event 中调用 `https_get(url, length)`，传入最多 512 字节的 ASCII HTTPS URL。宿主验证服务器证书，接受 2xx 响应。请求不跟随重定向，每个应用最多保留一个请求和 8192 字节的响应体。URL 不可包含用户信息或片段，接口不提供请求头、凭据或 TLS 选项。
 
-在后续 event（如 CLOCK）中调用 `https_read(dst, capacity)`。返回非负数时得到完整响应的字节数，空响应为 0，宿主不追加 NUL。`TINYRT_HTTPS_PENDING` 表示请求进行中，等下一次事件再读。`TINYRT_HTTPS_SHORT_BUFFER` 可用更大缓冲区重试。返回 −1 时请求已结束，可重新请求。离开页面时可调用 `https_cancel()`，退出应用时运行时会释放请求。同时声明 MIC 与 NETWORK 的应用可使用音量和特征帧，原始 PCM 返回 −2。
+在后续 event（如 CLOCK）中调用 `https_read(dst, capacity)`。返回非负数时得到完整响应的字节数，空响应为 0，宿主不追加 NUL。`TINYRT_HTTPS_PENDING` 表示请求进行中，等下一次事件再读。`TINYRT_HTTPS_SHORT_BUFFER` 可用更大缓冲区重试。返回 −1 时请求已结束，可重新请求。离开页面时可调用 `https_cancel()`，退出应用时运行时会释放请求。自固件 0.4.18 起，同时声明 MIC 与 NETWORK 的应用也可读取原始 PCM。
 
 桌面预览从无凭据状态启动。`run <应用目录> --https-response weather.json` 设置本地响应体。Guest 在本次运行调用 `wifi_configure` 后才能发起模拟请求，读取响应需等待虚拟时钟推进。省略响应文件可验证离线分支。固件 0.4.13 与配套预览器运行仅声明 NETWORK 的旧 Level 6 包时，`https_get` 会因本次运行缺少凭据返回 −2。要恢复联网，更新应用并重新打包为 Level 7，声明 WIFI_CONFIG 和 NETWORK，在请求前提供凭据。
 

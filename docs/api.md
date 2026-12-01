@@ -163,7 +163,7 @@ int32_t draw_clear(uint32_t rgb);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–8: 144 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–9: 144 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_rect`
 
@@ -183,7 +183,7 @@ int32_t draw_rgb565(int32_t x,int32_t y,int32_t w,int32_t h,const uint8_t *pixel
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–8: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–8: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–9: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–9: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_rgb565_scaled`
 
@@ -193,7 +193,7 @@ int32_t draw_rgb565_scaled(int32_t x,int32_t y,int32_t dst_w,int32_t dst_h,int32
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–8: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–8: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–9: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–9: 122880 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_round_rect`
 
@@ -225,7 +225,7 @@ int32_t draw_text(int32_t x,int32_t y,const char *text,uint32_t length,uint32_t 
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiii)i` | DRAW (1) | render | 1 | UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–8: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiii)i` | DRAW (1) | render | 1 | UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–9: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `draw_text_box`
 
@@ -235,7 +235,7 @@ int32_t draw_text_box(int32_t x,int32_t y,int32_t w,int32_t h,const char *text,u
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiiii)i` | DRAW (1) | render | 1 | font_px ∈ [18, 24, 36, 48], align 0–2, UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–8: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(iiiiiiiii)i` | DRAW (1) | render | 1 | font_px ∈ [18, 24, 36, 48], align 0–2, UTF-8 字节上限 / max bytes — Level 1–3: 63, Level 4–9: 95 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 Level 5 可将 TINYRT_TEXT_WRAP 与原 align 值按位或。
 
@@ -389,6 +389,76 @@ int32_t haptic_stop(void);
 |---|---|---|---|---|---|
 | `()i` | HAPTIC (32) | init / event | 1 | 无参数 / no arguments | 0 接受 / accepted；1 忙或不可用 / busy or unavailable；非法调用触发 trap / invalid use traps |
 
+## `http_close`
+
+```c
+int32_t http_close(int32_t handle);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(i)i` | NETWORK (1024) | init / event / render / stop | 9 | 释放请求、未读正文和上传缓冲 / release request | 0；−1 句柄无效 / invalid handle |
+
+## `http_header`
+
+```c
+int32_t http_header(int32_t handle,const char *name,uint32_t name_len,char *dst,uint32_t capacity);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiiii)i` | NETWORK (1024) | init / event / render | 9 | 最终响应头，名称 1..128 字节不区分大小写，缓冲区 1..2048 bytes / final response header | 值的字节数；−3 尚未收到响应头；−2 没有此头；−4 缓冲区小；−1 无效 / length, pending, absent, short buffer, invalid |
+
+Final response header value (case-insensitive name), -3 before headers, -2 absent.
+
+## `http_read`
+
+```c
+int32_t http_read(int32_t handle,void *dst,uint32_t capacity);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iii)i` | NETWORK (1024) | init / event / render | 9 | 流式读取正文，缓冲区 1..65536 bytes，总量不限 / streaming body | >0 字节数；0 正文结束；−3 暂无数据；−1 请求失败（已缓冲数据先读完） / bytes, end, pending, failed |
+
+Streams the body: bytes, 0 at end, -3 nothing yet, -1 failed. No total size limit.
+
+## `http_request`
+
+```c
+int32_t http_request(uint32_t method,const char *url,uint32_t url_len,const char *headers,uint32_t headers_len,const void *body,uint32_t body_len);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiiiiii)i` | NETWORK (1024) | init / event / render | 9 | method GET=0 POST=1 PUT=2 DELETE=3 PATCH=4 HEAD=5，可或 STREAM_BODY=0x100；http:// 或 https:// URL ≤ 2048 bytes；headers 为 "Name: value\r\n" 行 ≤ 2048 bytes；body ≤ 65536 bytes，STREAM_BODY 时 body_len 为总长度（0 表示分块上传）并用 http_write 发送；跟随 ≤ 5 次跳转；每个会话 2 个句柄 / up to 2 concurrent requests | 句柄 1..N；0 句柄已用完；−1 参数无效；−2 本会话无凭据或不可用 / handle, all busy, invalid, unavailable |
+
+http:// or https:// URL <=2048 bytes, body <=65536 bytes, follows redirects; 2 handles.
+
+## `http_status`
+
+```c
+int32_t http_status(int32_t handle);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(i)i` | NETWORK (1024) | init / event / render / stop | 9 | 最终响应状态 / final status | 100..599；−3 等待；−1 失败或句柄无效 / status, pending, failed |
+
+HTTP status, -3 before headers, -1 failed.
+
+## `http_write`
+
+```c
+int32_t http_write(int32_t handle,const void *data,uint32_t length);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iii)i` | NETWORK (1024) | init / event / render | 9 | 仅 STREAM_BODY：上传数据 0..65536 bytes，length 0 结束正文 / streamed request body | 接受的字节数，0 表示缓冲已满稍后重试；−1 不是流式上传、已结束或失败 / accepted bytes, full, invalid |
+
+STREAM_BODY upload: accepted bytes (0 = full, retry); length 0 ends the body.
+
 ## `https_cancel`
 
 ```c
@@ -417,7 +487,7 @@ int32_t https_read(void *dst,uint32_t capacity);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | NETWORK (1024) | event | 6 | 一次复制完整响应，缓冲区 1..8192 bytes / whole response | ≥0 响应字节数含空响应，−3 等待，−4 缓冲区小可重试，−1 请求失败或不存在 / bytes, pending, short buffer, failed or absent |
+| `(ii)i` | NETWORK (1024) | init / event / render | 6 | 一次复制完整响应，缓冲区 1..8192 bytes / whole response | ≥0 响应字节数含空响应，−3 等待，−4 缓冲区小可重试，−1 请求失败或不存在 / bytes, pending, short buffer, failed or absent |
 
 ## `imu_config`
 
@@ -459,7 +529,7 @@ int32_t kv_get(uint32_t key,int32_t fallback);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–8: 24 | 值或缺省值 / value or fallback；非法调用触发 trap / invalid use traps |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–9: 24 | 值或缺省值 / value or fallback；非法调用触发 trap / invalid use traps |
 
 ## `kv_set`
 
@@ -469,7 +539,7 @@ int32_t kv_set(uint32_t key,int32_t value);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–8: 24, i32 | 0 成功 / success；非法调用触发 trap / invalid use traps |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–9: 24, i32 | 0 成功 / success；非法调用触发 trap / invalid use traps |
 
 ## `link_close`
 
@@ -511,7 +581,7 @@ int32_t mic_close(void);
 |---|---|---|---|---|---|
 | `()i` | MIC (64) | init / event | 3 | Release capture and discard buffered input. | 0 closed (also when already closed); -2 unavailable. |
 
-Level 3, MIC=64. Recording is visible to the user and ends on app teardown. With NETWORK, opening any PCM mode or reading raw PCM returns -2; LEVEL and FEATURES remain available. Open in init/event: 16000 Hz, nonempty PCM|LEVEL|FEATURES flags, default gain 24 dB. 0 opened, 1 busy, -2 unavailable. Close in init/event; already closed returns 0. Event-only reads return bytes from a one-second FIFO, oldest items drop on overrun. Read even PCM byte counts or multiples of 32 feature bytes, each <=4096. Gain in init/event: 0..42 dB rounded down to 6 dB steps; 200 ms settling. MIC_LEVEL: peak in x, RMS in y (both 0..32767), flags in arg (low 16 bits).
+Level 3, MIC=64. Recording is visible to the user and ends on app teardown. NETWORK no longer restricts PCM (firmware 0.4.18 and later). Open in init/event: 16000 Hz, nonempty PCM|LEVEL|FEATURES flags, default gain 24 dB. 0 opened, 1 busy, -2 unavailable. Close in init/event; already closed returns 0. Event-only reads return bytes from a one-second FIFO, oldest items drop on overrun. Read even PCM byte counts or multiples of 32 feature bytes, each <=4096. Gain in init/event: 0..42 dB rounded down to 6 dB steps; 200 ms settling. MIC_LEVEL: peak in x, RMS in y (both 0..32767), flags in arg (low 16 bits).
 
 ## `mic_features`
 
@@ -541,7 +611,7 @@ int32_t mic_open(uint32_t sample_rate,uint32_t flags);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | MIC (64) | init / event | 3 | 16000 Hz mono, flags PCM=1, LEVEL=2, FEATURES=4; at least one. With NETWORK, PCM returns -2. | 0 opened, 1 busy, -2 unavailable; invalid use traps. |
+| `(ii)i` | MIC (64) | init / event | 3 | 16000 Hz mono, flags PCM=1, LEVEL=2, FEATURES=4; at least one. NETWORK no longer restricts PCM. | 0 opened, 1 busy, -2 unavailable; invalid use traps. |
 
 ## `mic_read`
 
@@ -551,7 +621,19 @@ int32_t mic_read(void *dst,uint32_t length);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | MIC (64) | event | 3 | PCM flag required; PCM16 LE, 0..4096 even bytes. With NETWORK, returns -2. | Bytes read, 0 if empty; -2 unavailable; invalid use traps. |
+| `(ii)i` | MIC (64) | event | 3 | PCM flag required; PCM16 LE, 0..4096 even bytes. | Bytes read, 0 if empty; -2 unavailable; invalid use traps. |
+
+## `net_timeout`
+
+```c
+int32_t net_timeout(uint32_t total_ms,uint32_t idle_ms);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(ii)i` | NETWORK (1024) | init / event / render | 9 | 之后打开的连接使用：total 0（不限）或 1000..3600000 ms，idle 1000..300000 ms；默认 120000 / 30000 / timeouts for later opens | 0；−1 参数无效 / invalid |
+
+Level 9: timeouts for connections opened afterwards. total_ms 0 = unlimited or 1000..3600000, idle_ms 1000..300000. Defaults 120000 and 30000.
 
 ## `now_ms`
 
@@ -595,6 +677,60 @@ int32_t screen_keep_on(int32_t on);
 |---|---|---|---|---|---|
 | `(i)i` | SYSTEM (256) | init / event / render / stop | 3 | 0 关闭 / off, 1 开启 / on | 0 成功 / success；−2 不可用 / unavailable；非法参数触发 trap / invalid arguments trap |
 
+## `sock_close`
+
+```c
+int32_t sock_close(int32_t handle);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(i)i` | NETWORK (1024) | init / event / render / stop | 9 | 关闭套接字 / close | 0；−1 句柄无效 / invalid handle |
+
+## `sock_open`
+
+```c
+int32_t sock_open(uint32_t type,const char *host,uint32_t host_len,uint32_t port);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiii)i` | NETWORK (1024) | init / event / render | 9 | type TCP=1 TLS=2 UDP=3；主机名或 IP ≤ 253 bytes；port 1..65535；每个会话 2 个句柄 / up to 2 sockets | 句柄 1..N；0 句柄已用完；−1 参数无效；−2 本会话无凭据或不可用 / handle, all busy, invalid, unavailable |
+
+## `sock_recv`
+
+```c
+int32_t sock_recv(int32_t handle,void *dst,uint32_t capacity);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iii)i` | NETWORK (1024) | init / event / render | 9 | TCP/TLS 读取字节流；UDP 读取一个数据报；缓冲区 1..65536 bytes / stream bytes or one datagram | >0 字节数；−3 暂无数据；−4 数据报大于缓冲区（保留）；−1 已关闭且读完 / bytes, pending, short buffer, closed |
+
+TCP/TLS stream bytes; UDP one datagram (-4 keeps a larger one). -3 nothing yet, -1 closed.
+
+## `sock_send`
+
+```c
+int32_t sock_send(int32_t handle,const void *data,uint32_t length);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iii)i` | NETWORK (1024) | init / event / render | 9 | TCP/TLS 1..65536 bytes 可部分接受；UDP 整个数据报 ≤ 1472 bytes / stream or datagram | 接受的字节数，0 表示缓冲已满；−1 已关闭或参数无效 / accepted bytes, full, closed |
+
+Accepted bytes, 0 when full. UDP datagrams <=1472 bytes are all-or-nothing.
+
+## `sock_state`
+
+```c
+int32_t sock_state(int32_t handle);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(i)i` | NETWORK (1024) | init / event / render / stop | 9 | 连接状态 / state | 0 空闲，1 连接中，2 已连接，3 已关闭 / idle, connecting, open, closed |
+
 ## `sys_info`
 
 ```c
@@ -603,14 +739,38 @@ int32_t sys_info(void *destination,uint32_t length);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | 无 / none (0) | init / event / render / stop | 2 | 36 bytes (baseline); 52 bytes also reports text_bytes_max, image_count_max, commands_max, kv_keys_max available to this package; 56 bytes adds the session log_dropped count; Level 5 with a 68-byte buffer appends locale, volume and flags | 0 成功 / success；−1 缓冲区过小 / short buffer；越界触发 trap / invalid address traps |
+| `(ii)i` | 无 / none (0) | init / event / render / stop | 2 | 36 bytes (baseline); 52 bytes also reports text_bytes_max, image_count_max, commands_max, kv_keys_max available to this package; 56 bytes adds the session log_dropped count; Level 5 with a 68-byte buffer appends locale, volume and flags; Level 9 with a 76-byte buffer appends the 6-byte Wi-Fi station MAC and 2 zero bytes | 0 成功 / success；−1 缓冲区过小 / short buffer；越界触发 trap / invalid address traps |
 
-完整记录长度为 36、52 或 56 字节，Level 5 应用另可读取 68 字节记录。
+完整记录长度为 36、52 或 56 字节，Level 5 应用另可读取 68 字节记录，Level 9 应用另可读取 76 字节记录。
 
 长度 36–51 字节时写入原有九个字段。至少 52 字节时另写本应用等级的文本字节、图片数、命令数与 KV 槽数上限。
 至少 56 字节时另写本次会话丢弃的日志条数。Use `tinyrt_sys_info_t`, `tinyrt_sys_info_v4_t` or `tinyrt_sys_info_diagnostics_t` for the 36-, 52- or 56-byte layout.
 
 Level 5 应用可传入 68 字节的 `tinyrt_sys_info_v5_t`，新增系统语言、音量百分比与充电标记。Use a 68-byte `tinyrt_sys_info_v5_t` on Level 5 to read locale, volume percentage and charging.
+
+## `text_blur`
+
+```c
+int32_t text_blur(void);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `()i` | REMOTE_INPUT (4096) | init / event / render | 9 | 退出输入态；宿主收回焦点并在发出最后的确认后自行关闭 BLE 输入窗口 / leave edit mode | 0，重复调用有效 / idempotent |
+
+Leave edit mode; repeated calls are harmless.
+
+## `text_focus`
+
+```c
+int32_t text_focus(uint32_t flags,uint32_t max,const char *hint,uint32_t hint_len,const char *text,uint32_t text_len,int32_t caret);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiiiiii)i` | REMOTE_INPUT (4096) | init / event / render | 9 | flags SECRET=1 MULTILINE=2 KIND(0xF0: TEXT 0x00 NUMBER 0x10 URL 0x20 ASCII 0x30)；max 1..256；hint ≤ 32 bytes；text ≤ max 字节 UTF-8；caret −1（末尾）..text_len；再次调用即切换焦点 / declare or switch the single focus | 0 成功；−1 参数无效；−2 没有已绑定的编辑设备（本地焦点照常有效） / ok, invalid, no bonded editor |
+
+Declare or switch focus. max 1..256, hint <=32 bytes, caret -1 = end. 0 ok, -1 invalid, -2 no bonded editor (local focus still works).
 
 ## `text_measure`
 
@@ -621,8 +781,6 @@ int32_t text_measure(const char *text,uint32_t length,uint32_t font_px,uint32_t 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
 | `(iiiii)i` | DRAW (1) | init / event / render | 5 | 可显示 UTF-8，允许 LF。字号为 18/24/36/48，max_w=0 不按宽度换行，结果为 3 x i32 / displayable UTF-8 with LF, width/height/lines | 0 成功 / success；−2 暂时不可用 / unavailable；非法参数触发 trap / invalid arguments trap |
-
-DRAW，init/event/render。max_w=0 时不按宽度换行，out 依次为宽、高、行数。
 
 ## `text_prompt`
 
@@ -643,6 +801,30 @@ int32_t text_read(void *dst,uint32_t capacity);
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
 | `(ii)i` | REMOTE_INPUT (4096) | event | 8 | 仅 TEXT (kind 14) 回调，一次成功读取 / one read per TEXT event | 0..128 字节，−1 空间不足，可重试，−2 没有数据 / bytes, short buffer, no pending text |
+
+## `text_set`
+
+```c
+int32_t text_set(const char *text,uint32_t length,int32_t caret);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iii)i` | REMOTE_INPUT (4096) | init / event / render | 9 | 徽章端改动推送给编辑设备，≤ 256 bytes；SECRET 焦点只同步长度 / push local edits | 0；−1 参数无效；−2 没有焦点 / ok, invalid, no focus |
+
+Push a local edit (on-screen keyboard, clear) to the editor; SECRET sends length only.
+
+## `text_value`
+
+```c
+int32_t text_value(char *dst,uint32_t capacity);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(ii)i` | REMOTE_INPUT (4096) | init / event / render | 9 | 当前焦点的完整值，可多次读取，缓冲区 0..256 bytes / current whole value | 字节数；−4 缓冲区小；−2 没有焦点；−1 无效 / bytes, short buffer, no focus, invalid |
+
+Whole current value: bytes, -4 short buffer, -2 no focus.
 
 ## `time_local`
 
@@ -684,4 +866,58 @@ int32_t wifi_status(void);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `()i` | WIFI_CONFIG (2048) | init / event | 7 | 读取当前应用会话的连接状态 / current session only | 0 未配置 / unconfigured；1 已配置但未连接 / configured, offline；2 已连接 / online；−2 服务不可用 / unavailable；调用阶段错误触发 trap / wrong stage traps |
+| `()i` | WIFI_CONFIG (2048) | init / event / render / stop | 7 | 读取当前应用会话的连接状态 / current session only | 0 未配置 / unconfigured；1 已配置但未连接 / configured, offline；2 已连接 / online；−2 服务不可用 / unavailable |
+
+## `ws_close`
+
+```c
+int32_t ws_close(int32_t handle);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(i)i` | NETWORK (1024) | init / event / render / stop | 9 | 关闭连接 / close | 0；−1 句柄无效 / invalid handle |
+
+## `ws_open`
+
+```c
+int32_t ws_open(const char *url,uint32_t url_len,const char *headers,uint32_t headers_len);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiii)i` | NETWORK (1024) | init / event / render | 9 | ws:// 或 wss:// URL ≤ 2048 bytes，headers 同 http_request；每个会话 2 条连接 / up to 2 connections | 句柄 1..N；0 句柄已用完；−1 参数无效；−2 本会话无凭据或不可用 / handle, all busy, invalid, unavailable |
+
+## `ws_recv`
+
+```c
+int32_t ws_recv(int32_t handle,void *dst,uint32_t capacity,uint32_t *type);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiii)i` | NETWORK (1024) | init / event / render | 9 | 整条消息，缓冲区 1..65536 bytes，type 写入 TEXT=1 或 BINARY=2 / one whole message | ≥0 字节数；−3 暂无消息；−4 缓冲区小（消息保留）；−1 已关闭且读完 / bytes, pending, short buffer, closed |
+
+Whole message and *type; -3 none yet, -4 short buffer (kept), -1 closed and drained.
+
+## `ws_send`
+
+```c
+int32_t ws_send(int32_t handle,uint32_t type,const void *data,uint32_t length);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiii)i` | NETWORK (1024) | init / event / render | 9 | type TEXT=1 或 BINARY=2，整条消息 0..65536 bytes / one whole message | 0 已入队；1 未连接或队列满；−1 参数无效 / queued, busy, invalid |
+
+0 queued, 1 not open or queue full.
+
+## `ws_state`
+
+```c
+int32_t ws_state(int32_t handle);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(i)i` | NETWORK (1024) | init / event / render / stop | 9 | 连接状态 / state | 0 空闲，1 连接中，2 已连接，3 已关闭 / idle, connecting, open, closed |
