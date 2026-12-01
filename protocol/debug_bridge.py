@@ -155,13 +155,16 @@ class Bridge:
         return body[2:]
 
     def _wait(self, wanted: dict, end: float):
-        """Waits for a reply whose seq is in wanted ({seq: msg_type}); returns (seq, body)."""
+        """Return all matching replies from the first read that completes any pending request."""
         next_nudge = time.monotonic() + self.NUDGE_AFTER
         while time.monotonic() < end:
             data = self.port.read(self.port.in_waiting or 1)
+            replies = {}
             for reply_type, seq, body in self.reader.feed(data):
                 if seq in wanted and reply_type == (wanted[seq] | 0x80):
-                    return seq, body
+                    replies.setdefault(seq, body)
+            if replies:
+                return replies
             if time.monotonic() >= next_nudge:
                 self._nudge()
                 next_nudge = time.monotonic() + 1.0
@@ -172,7 +175,7 @@ class Bridge:
         seq = self.seq
         self._send(encode(msg_type, seq, payload))
         self._nudge()
-        _, body = self._wait({seq: msg_type}, time.monotonic() + (timeout or self.timeout))
+        body = self._wait({seq: msg_type}, time.monotonic() + (timeout or self.timeout))[seq]
         return self._reply(msg_type, body)
 
     def json(self, msg_type: int, payload: bytes = b"") -> dict:
@@ -240,8 +243,9 @@ class Bridge:
                     index += 1
                 if index == len(offsets):
                     self._nudge()
-                seq, body = self._wait({q: READ for q in pending}, time.monotonic() + self.timeout)
-                chunks[pending.pop(seq)] = self._reply(READ, body)
+                replies = self._wait({q: READ for q in pending}, time.monotonic() + self.timeout)
+                for seq, body in replies.items():
+                    chunks[pending.pop(seq)] = self._reply(READ, body)
         finally:
             try:
                 self.call(RELEASE)
