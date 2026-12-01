@@ -1,0 +1,32 @@
+{
+  "app_id": "xiaozhi",
+  "title": "XiaoZhi",
+  "titles": {
+    "zh": "小智",
+    "ja": "小智",
+    "ko": "샤오즈"
+  },
+  "version": 1,
+  "abi_version": 1,
+  "min_api_level": 10,
+  "permissions": 7519,
+  "memory_pages": 6,
+  "budget": 125000,
+  "sources": [
+    "main.c",
+    "ui.c",
+    "assistant.c",
+    "voice.c",
+    "json.c",
+    "mcp.c"
+  ],
+  "font": {
+    "source": "dialogue.ttf",
+    "sizes": [
+      18
+    ],
+    "chars_file": "dialogue-characters.txt",
+    "license": "OFL.txt"
+  },
+  "cover": "cover.png"
+}

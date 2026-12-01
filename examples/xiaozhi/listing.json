@@ -1,0 +1,12 @@
+{
+  "summary": "按住说话，松开后听小智回答，圆屏眼睛会随对话变化。",
+  "category": "tool",
+  "tags": ["语音", "小智", "圆屏"],
+  "controls": ["点输入框，通过已绑定的编辑端填写 Wi-Fi", "按住屏幕中央或用户键说话，松开发送", "点右上角打开连接设置"],
+  "publisher_display": "Magie 示例",
+  "release_notes": "首次提供半双工语音对话、实时字幕与表情。",
+  "full_bleed": true,
+  "rights": {"status":"unverified","note":"代码和素材来源见 LICENSES.md。"},
+  "device_verified": false,
+  "screenshots": [{"at_ms":0,"caption":"首次配网"}]
+}
