@@ -7,6 +7,6 @@
   "release_notes": "首次提供半双工语音对话、实时字幕与表情。",
   "full_bleed": true,
   "rights": {"status":"unverified","note":"代码和素材来源见 LICENSES.md。"},
-  "device_verified": false,
+  "device_verified": true,
   "screenshots": [{"at_ms":0,"caption":"首次配网"}]
 }
