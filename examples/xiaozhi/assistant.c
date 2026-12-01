@@ -17,6 +17,8 @@ static assistant_view_t view;
 static state_t state;
 static uint32_t deadline,backoff,activation_interval,used,tx_size,tx_started,response_deadline;
 static uint32_t activation_polls_left,activation_refresh_at;
+static uint32_t activation_screen_until;
+static enum { PROMPT_NEW, PROMPT_LIT, PROMPT_RELEASED } activation_screen;
 static int32_t http_handle,ws_handle;
 static bool fetch_configuration, recording, start_pending, releasing, speaking, persist_failed;
 static char mac[18],session[160],headers[2049],outbound[2049],wire[16385];
@@ -88,10 +90,14 @@ static bool device_id(void){
     return any!=0;
 }
 static void close_http(void){if(http_handle>0)http_close(http_handle);http_handle=0;used=0;}
+static void release_activation_screen(void){
+    if(activation_screen==PROMPT_LIT){screen_keep_on(0);activation_screen=PROMPT_RELEASED;}
+}
 static void disconnect(void){
     voice_close();recording=start_pending=releasing=speaking=false;
     close_http();if(ws_handle>0)ws_close(ws_handle);ws_handle=0;
     tx_size=0;session[0]=0;screen_keep_on(0);
+    if(activation_screen==PROMPT_LIT)activation_screen=PROMPT_RELEASED;
 }
 static void failure(uint32_t now,const char *reason){
     if(state==SOCKET_WAIT||state==HELLO_WAIT)fetch_configuration=true;
@@ -143,6 +149,10 @@ static void open_socket(uint32_t now){
     deadline=now+30000;
 }
 static void activation_wait(uint32_t now){
+    /* A phone binding gets one visible window per user attempt, across automatic polls. */
+    if(activation_screen==PROMPT_NEW){
+        activation_screen_until=now+120000;activation_screen=PROMPT_LIT;screen_keep_on(1);
+    }
     state=ACT_DELAY;phase(ASSISTANT_ACTIVATION);deadline=now+activation_interval;
 }
 static void ota_result(uint32_t now){
@@ -172,6 +182,7 @@ static void ota_result(uint32_t now){
         close_http();backoff=1000;activation_wait(now);return;
     }
     json_value_t ws=json_get(root,"websocket"),token=json_get(ws,"token");
+    release_activation_screen();
     /* Parse into scratch buffers before replacing a previously saved credential. */
     char url[sizeof(binding.url)],auth[sizeof(binding.token)]={0};
     if(!json_string(json_get(ws,"url"),url,sizeof(url),false)||!printable(url,sizeof(url),false)||!secure_url(url)||
@@ -193,7 +204,7 @@ static void poll_http(uint32_t now){
     if(status==TINYRT_NET_PENDING)return;
     if(state==ACT_REPLY){
         if(status==202){close_http();activation_wait(now);return;}
-        if(status==200){close_http();fetch_configuration=true;phase(ASSISTANT_CONNECTING);post(false,now);return;}
+        if(status==200){release_activation_screen();close_http();fetch_configuration=true;phase(ASSISTANT_CONNECTING);post(false,now);return;}
         failure(now,"激活请求失败，稍后重新获取激活码");return;
     }
     if(status!=200){failure(now,"激活服务暂时不可用");return;}
@@ -317,7 +328,7 @@ static void service_socket(uint32_t now){
 const assistant_view_t *assistant_view(void){return &view;}
 void assistant_init(void){
     clear(&view,sizeof(view));view.revision=1;
-    backoff=1000;http_handle=ws_handle=0;fetch_configuration=false;persist_failed=false;
+    backoff=1000;http_handle=ws_handle=0;fetch_configuration=false;persist_failed=false;activation_screen=PROMPT_NEW;
     net_timeout(90000,15000);
     int32_t n=blob_read(&binding,sizeof(binding));
     bool known=n==(int32_t)sizeof(binding)&&binding.magic[0]=='X'&&binding.magic[1]=='Z'&&
@@ -333,7 +344,7 @@ static void forget_wifi_input(void){
     clear(next_ssid,sizeof(next_ssid));next_password_len=next_ssid_len=0;
 }
 static int32_t finish_change(void){
-    disconnect();backoff=1000;field(view.error,sizeof(view.error),"");
+    disconnect();activation_screen=PROMPT_NEW;backoff=1000;field(view.error,sizeof(view.error),"");
     int32_t rc=0;
     if(pending_change==CHANGE_WIFI)
         rc=wifi_configure(next_ssid,next_ssid_len,next_password,next_password_len);
@@ -386,6 +397,7 @@ void assistant_hold(bool pressed){
     }
 }
 void assistant_tick(uint32_t now){
+    if(activation_screen==PROMPT_LIT&&due(now,activation_screen_until))release_activation_screen();
     switch(state){
         case WIFI: case STOPPED:return;
         case BEGIN:
