@@ -140,6 +140,10 @@ static void activation(const assistant_view_t *v)
     static const uint8_t segments[][4]={{4,0,21,6},{24,4,6,20},{24,25,6,20},
         {4,43,21,6},{0,25,6,20},{0,4,6,20},{4,21,21,6}};
     phase_tag("等待绑定",GOLD);dots(344,97);
+    if(!v->activation_code[0]){
+        center(213,322,38,"正在等待服务确认",WHITE);
+        return;
+    }
     center(137,300,35,"设备激活码",WHITE);
     for(unsigned digit=0;digit<6 && v->activation_code[digit];digit++){
         int value=v->activation_code[digit]-'0';

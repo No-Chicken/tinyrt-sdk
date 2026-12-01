@@ -16,6 +16,7 @@ static binding_t binding;
 static assistant_view_t view;
 static state_t state;
 static uint32_t deadline,backoff,activation_interval,used,tx_size,tx_started,response_deadline;
+static uint32_t activation_polls_left,activation_refresh_at;
 static int32_t http_handle,ws_handle;
 static bool fetch_configuration, recording, start_pending, releasing, speaking, persist_failed;
 static char mac[18],session[160],headers[2049],outbound[2049],wire[16385];
@@ -147,14 +148,22 @@ static void activation_wait(uint32_t now){
 static void ota_result(uint32_t now){
     if(!json_parse(wire,used)){failure(now,"激活服务返回的数据无效");return;}
     json_value_t root=json_root(),activation=json_get(root,"activation"),code=json_get(activation,"code");
-    if(code.p){
-        char value[7];
-        if(!json_string(code,value,sizeof(value),false)||str_size(value)!=6){failure(now,"激活码格式无效");return;}
-        for(unsigned i=0;i<6;i++)if(value[i]<'0'||value[i]>'9'){failure(now,"激活码格式无效");return;}
+    json_value_t challenge=json_get(activation,"challenge");
+    bool has_challenge=challenge.n>2 && challenge.p[0]=='"';
+    bool has_code=code.n>2 && code.p[0]=='"';
+    if(has_code||has_challenge){
+        char value[7]={0};
+        if(has_code){
+            if(!json_string(code,value,sizeof(value),false)||str_size(value)!=6){failure(now,"激活码格式无效");return;}
+            for(unsigned i=0;i<6;i++)if(value[i]<'0'||value[i]>'9'){failure(now,"激活码格式无效");return;}
+        }
         int32_t interval;
         activation_interval=3000;
         if(json_int(json_get(activation,"timeout_ms"),&interval)&&interval>=1000&&interval<=60000)
             activation_interval=(uint32_t)interval;
+        /* v1 uses an empty proof body. Only a challenge enables /activate. */
+        activation_polls_left=has_challenge?10:0;
+        activation_refresh_at=now+120000;
         field(view.activation_code,sizeof(view.activation_code),value);
         if(binding.url[0]||binding.token[0]){
             clear(binding.url,sizeof(binding.url));clear(binding.token,sizeof(binding.token));
@@ -178,6 +187,7 @@ static void ota_result(uint32_t now){
     state=BEGIN;phase(ASSISTANT_CONNECTING);
 }
 static void poll_http(uint32_t now){
+    if(state==ACT_REPLY&&due(now,activation_refresh_at)){close_http();post(false,now);return;}
     if(due(now,deadline)){failure(now,"激活服务连接超时");return;}
     int32_t status=http_status(http_handle);
     if(status==TINYRT_NET_PENDING)return;
@@ -382,7 +392,14 @@ void assistant_tick(uint32_t now){
             if(fetch_configuration||!binding.url[0])post(false,now);else open_socket(now);
             return;
         case OTA_REPLY: case ACT_REPLY:poll_http(now);return;
-        case ACT_DELAY:if(due(now,deadline))post(true,now);return;
+        case ACT_DELAY:
+            if(due(now,activation_refresh_at))post(false,now);
+            else if(due(now,deadline)){
+                bool activate=activation_polls_left!=0;
+                if(activate)--activation_polls_left;
+                post(activate,now);
+            }
+            return;
         case BACKOFF:if(due(now,deadline))begin();return;
         case CLOSING:
             if(ws_state(ws_handle)!=TINYRT_NET_OPEN||due(now,deadline))finish_change();
