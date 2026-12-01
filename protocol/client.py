@@ -5,6 +5,10 @@ import hashlib
 import re
 import struct
 import zlib
+if __package__:
+    from .package_header import MAX_PACKAGE_SIZE, section_count
+else:
+    from package_header import MAX_PACKAGE_SIZE, section_count
 HELLO, LIST, QUERY, PREPARE, UNINSTALL, LAUNCH, STOP = range(0x10, 0x17)
 LIST_QUARANTINED = 0x17
 LIST_PAGE = 0x18
@@ -19,8 +23,6 @@ CAP_PAGED_LIST = 16
 CAP_STORAGE = 32
 CAP_PACKAGE_SECTIONS = 64
 MAX_APPS = 16
-# 格式健全性上限；安装以 HELLO 报告的宿主上限为准。
-MAX_PACKAGE_SIZE = 0x1000000
 SVC = '5377e411-0c9d-42a7-194b-5e8c71d23a6f'
 CTRL = SVC.replace('e411-', 'e412-')
 DATA = SVC.replace('e411-', 'e413-')
@@ -63,17 +65,13 @@ class Decoder:
             self.reset(); raise ValueError('invalid management frame') from None
 
 def package_info(data):
-    if len(data) < 256 or len(data) > MAX_PACKAGE_SIZE or data[:8] != b'TRPKG001':
-        raise ValueError('invalid TinyRT package header or size')
-    if struct.unpack_from('<HH5I',data,8)[0:2] != (1,256) or struct.unpack_from('<I',data,16)[0]!=256 or not 1<=struct.unpack_from('<I',data,20)[0]<=4 or struct.unpack_from('<II',data,24)!=(16,0):
-        raise ValueError('invalid format-1 package header')
-    total, = struct.unpack_from('<I', data, 12)
+    section_count(data)
     version, = struct.unpack_from('<I', data, 32)
     appid = data[56:88]; name = appid.split(b'\0', 1)[0]
-    if total != len(data) or not version or not re.fullmatch(rb'[a-z0-9._-]{1,31}', name):
+    if not version or not re.fullmatch(rb'[a-z0-9._-]{1,31}', name):
         raise ValueError('invalid package identity')
     if appid != name + bytes(32-len(name)): raise ValueError('noncanonical app id')
-    return appid + struct.pack('<I', version) + hashlib.sha256(data).digest() + struct.pack('<I', total)
+    return appid + struct.pack('<I', version) + hashlib.sha256(data).digest() + struct.pack('<I', len(data))
 
 def validate_info(raw, maximum=MAX_PACKAGE_SIZE):
     """Validate the canonical identity and size of a standard info72 record."""

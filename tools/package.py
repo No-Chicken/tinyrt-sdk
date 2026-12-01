@@ -15,18 +15,15 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
 import font_pack
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'protocol'))
+from package_header import HEADER_SIZE, MAX_PACKAGE_SIZE, SECTION_KINDS, TITLE_SECTION_KIND, section_count
 
-HEADER_SIZE = 256
-# 格式健全性上限（16 MiB Flash）；实际单包上限是设备 HELLO 报告的包库数据区。
-MAX_PACKAGE_SIZE = 0x1000000
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 DOMAIN = b"TinyRT-package-v1\0"
 
 KEY_ID = 1
-TITLE_SECTION_KIND = 7
 TITLE_SECTION_SIZE = 200
 TITLE_LOCALES = ("zh", "ja", "ko")
-SECTION_KINDS = (1, 2, 3, 4, font_pack.SECTION_KIND, TITLE_SECTION_KIND)
 
 def legacy_signature(signed):
     """Old firmware requires a canonical public-key signature; it proves nothing."""
@@ -287,11 +284,7 @@ def build_wasm_package(wasm, assets, **metadata):
 
 def validate_envelope(data):
     """Check envelope structure and hashes only. Does not load or execute code."""
-    if not 272 <= len(data) <= MAX_PACKAGE_SIZE or data[:8] != b'TRPKG001':
-        raise ValueError('invalid format-1 size or magic')
-    fmt,header,total,table,count,entry,flags = struct.unpack_from('<HH5I',data,8)
-    if (fmt,header,total,table,entry,flags) != (1,256,len(data),256,16,0) or not 1 <= count <= len(SECTION_KINDS):
-        raise ValueError('invalid format-1 header')
+    count = section_count(data)
     version,abi,permissions,pages,budget,key_id = struct.unpack_from('<6I',data,32)
     level = struct.unpack_from('<I', data, 184)[0] or 1
     if level > abi_contract()['api_level']:
@@ -303,7 +296,6 @@ def validate_envelope(data):
     title = _text(data[88:152],'utf-8')
     if hashlib.sha256(data[256:]).digest()!=data[152:184]: raise ValueError('payload hash mismatch')
     cursor = 256+count*16; previous=0; sections={}
-    if cursor>len(data): raise ValueError('truncated section table')
     for i in range(count):
         kind, flags, offset, size = struct.unpack_from('<4I',data,256+16*i)
         aligned=(cursor+3)&~3
