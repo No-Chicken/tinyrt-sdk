@@ -234,17 +234,19 @@ static void subtitle(json_value_t value,bool user){
 }
 static bool correct_session(json_value_t msg){
     json_value_t id=json_get(msg,"session_id");
-    if(!session[0]||!id.p)return true;
+    if(!id.p)return true;
     char value[sizeof(session)];
-    return json_string(id,value,sizeof(value),false)&&same(value,session);
+    return json_string(id,value,sizeof(value),false)&&(!session[0]||same(value,session));
 }
 static bool process_text(uint32_t size,uint32_t now){
     if(!json_parse(wire,size))return false;
     json_value_t root=json_root(),type=json_get(root,"type");
     if(json_is(type,"hello")&&state==HELLO_WAIT){
         json_value_t params=json_get(root,"audio_params"),format=json_get(params,"format");
+        json_value_t id=json_get(root,"session_id");
+        session[0]=0;
         if(!json_is(json_get(root,"transport"),"websocket")||(format.p&&!json_is(format,"opus"))||
-           !json_string(json_get(root,"session_id"),session,sizeof(session),false)||!session[0])return false;
+           (id.p&&!json_string(id,session,sizeof(session),false)))return false;
         int32_t v;json_value_t version=json_get(root,"version"),channels=json_get(params,"channels");
         if((version.p&&(!json_int(version,&v)||v!=1))||(channels.p&&(!json_int(channels,&v)||v!=1)))return false;
         state=ONLINE;backoff=1000;phase(ASSISTANT_READY);screen_keep_on(1);
