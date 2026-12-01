@@ -278,6 +278,16 @@ static int set_wifi(const network_t *net, int remember) {
 
 此例需要 NETWORK、WIFI_CONFIG、STORAGE 三项权限（合计 3076，另加游戏所需的绘图等权限）。未勾选“记住”时，新凭据仅在本次运行使用，存档中的旧网络字段会清空。`blob_write` 返回暂存的字节数。存档读写失败时，`set_wifi` 会报告错误，此时本次运行的配置可能已经生效。`blob_write(0, 0)` 会清空整个应用 blob，包括关卡记录。只需临时联网的应用可省去 STORAGE 和上面的存档逻辑，直接调用 `wifi_configure`。
 
+### Opus 语音（Level 10）
+
+固件 0.4.19 支持每个应用同时打开一个 Opus 编码器和一个解码器。声明 AUDIO（16）或 MIC（64）即可调用六个 Opus 接口。导入其中任何一个时，打包器会将最低 API Level 写为 10，并在提高声明值时提示。只用较早接口的包仍按实际导入、权限和清单要求确定最低版本。
+
+- `opus_enc_open(frame_ms, bitrate, complexity)` 配置 16 kHz 单声道编码。帧长可选 20、40、60 ms，码率填 0 表示自动，复杂度范围为 0..10。`opus_encode` 每次输入一帧 S16LE PCM，分别为 640、1280、1920 字节，返回包的字节数。
+- `opus_dec_open()` 配置 16 kHz 单声道输出。将一个完整的 Opus 包传给 `opus_decode`，返回解出的 PCM 字节数。24 kHz 语音包也可以直接解码。包长为 0 时执行丢包补偿。输入和输出使用互不重叠的缓冲。
+- 打开返回 0 表示成功、1 已打开、−1 参数错误、−2 不可用。编解码返回 −4 表示输出缓冲不足。使用完毕后调用 `opus_enc_close()` 或 `opus_dec_close()`。桌面 runner 的编解码器打开会返回 −2。
+
+Level 10 的 `audio_write` 单次可传 32000 字节，播放队列最长 1 秒，麦克风 FIFO 最长 2 秒。绘制文本上限为 255 个 UTF-8 字节。需要使用这些配额或新增调用阶段、且没有导入 Level 10 接口的应用，应在 `app.json` 声明 `"min_api_level": 10`。
+
 ### 网络（Level 9）
 
 需要 POST、流式响应、WebSocket 或原始套接字的应用，在 `app.json` 中把 `min_api_level` 设为 9，权限仍用 NETWORK（1024）。联网前像 Level 7 一样先用 `wifi_configure` 提供本次运行的凭据。固件 0.4.18 起，应用运行期间 Wi-Fi 保持连接，退出后关闭。

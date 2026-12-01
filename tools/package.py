@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import struct
+import sys
 from pathlib import Path
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, utils
@@ -84,8 +85,9 @@ def wasm_imports(raw, permissions, abi=None):
                 raise ValueError('unsupported Wasm import: '+module+'.'+name)
             content.uint()  # function type index; runtime checks the signature.
             required = allowed[name]['permission']
-            if required & permissions != required and not allowed[name].get('permission_probe'):
-                raise ValueError(f'缺少权限：{name} 需要 app.json 的 permissions 包含 {required}（missing permission for Wasm import: {name}）')
+            if required and not (required & permissions) and not allowed[name].get('permission_probe'):
+                choices = ' 或 '.join(key for key, item in abi['permissions'].items() if item['value'] & required)
+                raise ValueError(f'缺少权限：{name} 需要 {choices}（missing permission for Wasm import: {name}）')
             names.append(name)
         if content.pos != len(content.raw): raise ValueError('trailing Wasm import bytes')
     return sorted(set(names))
@@ -148,6 +150,8 @@ def metadata_header(wasm, assets, *, app_id, title, version, abi_version,
                      memory_pages, budget, KEY_ID)
     level = required_api_level(wasm, permissions, min_api_level, has_font=has_font, has_titles=has_titles)
     struct.pack_into('<I', header, 184, level if level > 1 else 0)
+    if level > min_api_level:
+        print(f'{app_id}：按包内容将 min_api_level 从 {min_api_level} 提高到 {level}', file=sys.stderr)
     header[56:56+len(app_id)] = app_id.encode('ascii')
     header[88:88+len(encoded_title)] = encoded_title
     return header
