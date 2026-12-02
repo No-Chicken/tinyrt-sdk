@@ -4,7 +4,7 @@
   "tags": ["语音", "小智", "圆屏"],
   "controls": ["点输入框，在已配对的编辑端填写 Wi-Fi", "按住屏幕说话，松开发送", "短按用户键开始录音，再按一次发送", "在表情页左滑打开设置，长按用户键退出应用"],
   "publisher_display": "Magie 示例",
-  "release_notes": "语音助手使用新应用 ID，可与原「小智」并存。圆屏用表情显示对话状态，支持按住说话、短按用户键切换录音和左滑打开设置。",
+  "release_notes": "应用大厅和安装预览换用对话气泡封面。",
   "full_bleed": true,
   "rights": {"status":"unverified","note":"代码和素材来源见 LICENSES.md。"},
   "device_verified": false,
