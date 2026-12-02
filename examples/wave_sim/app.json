@@ -6,7 +6,7 @@
     "ja": "水流シミュレーター",
     "ko": "물 흐름 시뮬레이터"
   },
-  "version": 13,
+  "version": 15,
   "abi_version": 1,
   "permissions": 11,
   "memory_pages": 4,
@@ -19,6 +19,7 @@
     "main.c",
     "wave_physics.c"
   ],
+  "font": {"sizes": [24]},
   "cover": "cover.png",
   "graphics": "raster"
 }

@@ -6,7 +6,7 @@
     "ja": "スーパードゥドゥ",
     "ko": "슈퍼 두두"
   },
-  "version": 3,
+  "version": 5,
   "abi_version": 1,
   "permissions": 63,
   "memory_pages": 2,
@@ -14,6 +14,7 @@
   "sources": [
     "main.c"
   ],
+  "font": {"sizes": [18, 24, 36, 48]},
   "cover": "cover.png",
   "assets": "resources.bin",
   "graphics": "raster"

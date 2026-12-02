@@ -11,6 +11,9 @@ SECTION_LIMIT = 512 * 1024
 SOURCE_LIMIT = 64 * 1024 * 1024
 GLYPH_LIMIT = 8000
 SIZES = (18, 24, 36, 48)
+TITLE_PX = 24
+TITLE_SOURCE = Path(__file__).resolve().parent / "fonts" / "example-titles.otf"
+TITLE_LICENSE = TITLE_SOURCE.with_name("OFL.txt")
 HEADER = struct.Struct("<8sHH5I")
 FACE = struct.Struct("<HHhH6I")
 GLYPH = struct.Struct("<IHBBbbH")
@@ -21,13 +24,20 @@ def font_paths(root, spec, sources, local_file):
     """Validate the manifest and identify the app-local inputs it uses."""
     if spec is None:
         return {}
-    if (
-        not isinstance(spec, dict)
-        or not {"source", "sizes"} <= spec.keys()
-        or spec.keys() - {"source", "sizes", "chars_file", "charset", "license"}
-        or spec.get("charset", "auto") != "auto"
-    ):
-        raise ValueError('font requires source, sizes and optionally chars_file, charset="auto", license')
+    if isinstance(spec, dict) and spec.get("charset") == "titles":
+        if spec.keys() - {"source", "license", "charset"} or ("license" in spec and "source" not in spec):
+            raise ValueError('font charset="titles" accepts only source and license')
+        paths = {key: local_file(root, spec[key]) for key in ("source", "license") if key in spec}
+        if not paths:
+            paths.update(source=TITLE_SOURCE, license=TITLE_LICENSE)
+        if paths["source"].suffix.lower() not in (".ttf", ".otf"):
+            raise ValueError("font source must be a TTF or OTF file")
+        return dict(paths, title_source=TITLE_SOURCE, title_license=TITLE_LICENSE)
+    if (not isinstance(spec, dict) or "sizes" not in spec
+            or spec.keys() - {"source", "sizes", "chars_file", "charset", "license"}
+            or ("license" in spec and "source" not in spec)
+            or spec.get("charset", "auto") != "auto"):
+        raise ValueError('font requires sizes or charset="titles"; license requires source')
     sizes = spec["sizes"]
     if (
         not isinstance(sizes, list) or not sizes
@@ -37,6 +47,8 @@ def font_paths(root, spec, sources, local_file):
         raise ValueError("font sizes must be unique values from 18, 24, 36, 48")
 
     paths = {key: local_file(root, spec[key]) for key in ("source", "chars_file", "license") if key in spec}
+    if "source" not in paths:
+        paths.update(source=TITLE_SOURCE, license=TITLE_LICENSE)
     if paths["source"].suffix.lower() not in (".ttf", ".otf"):
         raise ValueError("font source must be an app-relative TTF or OTF file")
     candidates = set(sources)
@@ -46,6 +58,7 @@ def font_paths(root, spec, sources, local_file):
     paths["code"] = tuple(local_file(root, name) for name in sorted(candidates))
     if (root / "i18n" / "strings.csv").exists():
         paths["strings"] = local_file(root, "i18n/strings.csv")
+    paths.update(title_source=TITLE_SOURCE, title_license=TITLE_LICENSE)
     return paths
 
 
@@ -58,7 +71,8 @@ def read_limited(path, limit):
 
 
 def all_input_paths(paths):
-    return tuple(path for key, path in paths.items() if key != "code") + paths.get("code", ())
+    files = [path for key, path in paths.items() if key != "code"]
+    return tuple(dict.fromkeys(files + list(paths.get("code", ()))))
 
 
 def snapshot_inputs(paths):
@@ -99,7 +113,7 @@ def _align(data):
     return len(data)
 
 
-def encode(spec, paths, inputs):
+def encode(manifest, paths, inputs):
     """Create canonical section bytes and list codepoints left to system fallback."""
     try:
         from fontTools.ttLib import TTFont, TTLibError
@@ -107,23 +121,41 @@ def encode(spec, paths, inputs):
     except ImportError as error:
         raise ValueError("font packaging requires Pillow and fonttools from requirements.txt") from error
 
+    spec = manifest["font"]
     source = inputs[paths["source"]]
+    title_source = inputs[paths["title_source"]]
     try:
-        with TTFont(BytesIO(source), lazy=True) as font:
-            cmap = font.getBestCmap() or {}
+        def supported(raw):
+            with TTFont(BytesIO(raw), lazy=True) as font:
+                return {point for point, glyph in (font.getBestCmap() or {}).items() if glyph != ".notdef"}
+        supported_points = supported(source)
+        title_supported = supported_points if paths["source"] == paths["title_source"] else supported(title_source)
     except (TTLibError, OSError) as error:
         raise ValueError("font source is not a supported TTF or OTF file") from error
-    requested = _characters(paths, inputs)
-    points = [point for point in requested if point in cmap and cmap[point] != ".notdef"]
-    if not 1 <= len(points) <= GLYPH_LIMIT:
-        raise ValueError(f"font requires 1..{GLYPH_LIMIT} supported glyphs per face")
-    missing = [f"U+{point:04X}" for point in requested if point not in cmap or cmap[point] == ".notdef"]
-    sizes = sorted(spec["sizes"])
+    title_text = manifest["title"] + "".join(manifest.get("titles", {}).values())
+    title_points = set(map(ord, title_text))
+    unavailable = sorted(title_points - supported_points - title_supported)
+    if unavailable:
+        missing_titles = ", ".join(f"U+{point:04X}" for point in unavailable)
+        raise ValueError(f"title glyphs unavailable: {missing_titles}; supply a font.source covering them")
+    requested = set(_characters(paths, inputs)) if spec.get("charset") != "titles" else set()
+    body_points = requested & supported_points
+    missing = [f"U+{point:04X}" for point in sorted(requested - supported_points)]
+    body_sizes = spec.get("sizes", ())
+    sizes = sorted({*body_sizes, TITLE_PX})
     data = bytearray(HEADER.pack(b"TRFNT001", 1, 4, HEADER.size, len(sizes), HEADER.size, 0, 0))
     data.extend(bytes(FACE.size * len(sizes)))
     for index, px in enumerate(sizes):
+        points = set(body_points) if px in body_sizes else set()
+        if px == TITLE_PX:
+            points.update(title_points)
+        points = sorted(points)
+        if not 1 <= len(points) <= GLYPH_LIMIT:
+            raise ValueError(f"font requires 1..{GLYPH_LIMIT} supported glyphs per face")
         try:
             font = ImageFont.truetype(BytesIO(source), px, layout_engine=ImageFont.Layout.BASIC)
+            fallback = (ImageFont.truetype(BytesIO(title_source), px, layout_engine=ImageFont.Layout.BASIC)
+                        if px == TITLE_PX and title_points - supported_points else None)
         except OSError as error:
             raise ValueError("cannot rasterize font") from error
         ascent, descent = font.getmetrics()
@@ -135,7 +167,8 @@ def encode(spec, paths, inputs):
         bitmap_offset = _align(data)
         for i, point in enumerate(points):
             char = chr(point)
-            mask, (x, y) = font.getmask2(char, mode="L", anchor="ls")
+            selected = font if point in supported_points else fallback
+            mask, (x, y) = selected.getmask2(char, mode="L", anchor="ls")
             bounds = mask.getbbox()
             if bounds:
                 left, top, right, bottom = bounds
@@ -147,7 +180,7 @@ def encode(spec, paths, inputs):
                 mask = b""
             if width > 2 * px or height > 2 * px or not (-128 <= x <= 127 and -128 <= y <= 127):
                 raise ValueError(f"font glyph U+{point:04X} exceeds {px}px face bounds")
-            advance = round(font.getlength(char) * 16)
+            advance = round(selected.getlength(char) * 16)
             if not 0 <= advance <= 0xFFFF:
                 raise ValueError(f"font glyph U+{point:04X} has an invalid advance")
             GLYPH.pack_into(data, glyph_offset + i * GLYPH.size, len(data), advance, width, height, x, y, 0)

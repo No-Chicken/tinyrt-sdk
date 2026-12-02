@@ -350,7 +350,7 @@ def main(argv=None):
                     print(json.dumps(result,sort_keys=True));return 0
                 print('警告：S31 设备无法运行此 Wasm 诊断包。',file=sys.stderr)
                 if args.wamrc:raise ValueError('--wamrc cannot be combined with --wasm-only')
-                font, missing = font_pack.encode(m['font'], font_paths, font_pack.snapshot_inputs(font_paths)) if font_paths else (None, [])
+                font, missing = font_pack.encode(m, font_paths, font_pack.snapshot_inputs(font_paths)) if font_paths else (None, [])
                 data=package.build_package(raw_wasm,package.read_bounded(assets) if assets else b'',
                     font=font, titles=m.get('titles'),
                     cover=package.read_cover_png(cover) if cover else None,

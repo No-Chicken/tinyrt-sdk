@@ -6,7 +6,7 @@
     "ja": "風船ふくらまし",
     "ko": "풍선 불기"
   },
-  "version": 5,
+  "version": 7,
   "abi_version": 1,
   "min_api_level": 3,
   "permissions": 127,
@@ -16,6 +16,7 @@
     "main.c"
   ],
   "assets": "resources.bin",
+  "font": {"charset": "titles"},
   "cover": "cover.png",
   "graphics": "raster",
   "defines": {

@@ -87,6 +87,8 @@ class SDKTests(unittest.TestCase):
         (isolated / 'tools').mkdir(parents=True)
         for name in ('tinyrt.py', 'package.py', 'font_pack.py'):
             shutil.copyfile(ROOT / 'tools' / name, isolated / 'tools' / name)
+        (isolated / 'protocol').mkdir()
+        shutil.copyfile(ROOT / 'protocol/package_header.py', isolated / 'protocol/package_header.py')
         shutil.copytree(ROOT / 'contracts', isolated / 'contracts')
         shutil.copyfile(ROOT / 'VERSION', isolated / 'VERSION')
         template = isolated / 'templates/minimal'
@@ -107,7 +109,7 @@ class SDKTests(unittest.TestCase):
         cc=os.environ.get('TINYRT_CC') or shutil.which('clang') or shutil.which('zig')
         if not cc: self.skipTest('set TINYRT_CC to run real freestanding build')
         isolated=self.project/'sdk'
-        for part in ('tools','include','templates','contracts'):
+        for part in ('tools','include','templates','contracts','protocol'):
             shutil.copytree(ROOT/part,isolated/part,ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copyfile(ROOT/'VERSION',isolated/'VERSION')
         project=self.project/'app'
@@ -215,9 +217,9 @@ class SDKTests(unittest.TestCase):
         for name in listed:
             self.assertTrue((examples / name / 'README.md').is_file())
         wave=self.sdk.load_manifest(ROOT/'examples/wave_sim/app.json')
-        self.assertEqual((wave['app_id'],wave['version']),('wave-sim',13))
+        self.assertEqual((wave['app_id'],wave['version']),('wave-sim',15))
         quest=self.sdk.load_manifest(ROOT/'examples/pixel_quest/app.json')
-        self.assertEqual((quest['app_id'],quest['version'],quest['permissions']),('pixel-quest',3,63))
-        self.assertEqual(app['version'],6)
+        self.assertEqual((quest['app_id'],quest['version'],quest['permissions']),('pixel-quest',5,63))
+        self.assertEqual(app['version'],7)
 
 if __name__=='__main__':unittest.main()

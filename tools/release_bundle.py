@@ -86,12 +86,11 @@ def load_inputs(app, preview_ms):
         if 'license' not in font_paths:
             raise ValueError('font release requires an app-relative font license path')
         font_inputs=font_pack.snapshot_inputs(font_paths)
-        license_path=font_paths['license']
-        if license_path != tinyrt.local_file(root,'LICENSES.md'):
-            license_text=font_inputs[license_path].decode('utf-8-sig').replace('\r\n','\n')
-            files['LICENSES.md']=text_bytes(files['LICENSES.md'].rstrip() + b'\n\n## Font license\n\n'
-                                             + license_text.strip().encode('utf-8') + b'\n',
-                                             'LICENSES.md',65536)
+        for license_path in (font_paths['license'], font_paths['title_license']):
+            license_text = font_inputs[license_path].decode('utf-8-sig').replace('\r\n','\n').strip().encode('utf-8')
+            if license_text not in files['LICENSES.md'].replace(b'\r\n', b'\n'):
+                files['LICENSES.md'] = text_bytes(files['LICENSES.md'].rstrip() + b'\n\n## Font license\n\n'
+                                                  + license_text + b'\n', 'LICENSES.md', 65536)
         snapshots.update(font_inputs)
     return root, manifest, listing, files, snapshots, events
 
@@ -294,7 +293,7 @@ def make_release(args):
             stage = 'pack'
             import font_pack
             font_paths=font_pack.font_paths(root,app.get('font'),app['sources'],tinyrt.local_file)
-            font, missing=font_pack.encode(app['font'],font_paths,snapshots) if font_paths else (None, [])
+            font, missing=font_pack.encode(app,font_paths,snapshots) if font_paths else (None, [])
             if font is not None:
                 for face in font_pack.decode(font)['faces']:
                     report['warnings'].append(

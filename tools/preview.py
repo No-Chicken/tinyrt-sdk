@@ -286,7 +286,7 @@ def run(app,events=None,frames='0,330',output=None,runner=None,step_ms=None,mic=
     if translations: inputs.append(translations)
     font_paths=font_pack.font_paths(manifest.parent,m.get('font'),m['sources'],tinyrt.local_file)
     inputs.extend(font_pack.all_input_paths(font_paths))
-    bundled,_=font_pack.encode(m['font'],font_paths,font_pack.snapshot_inputs(font_paths)) if font_paths else (None, [])
+    bundled,_=font_pack.encode(m,font_paths,font_pack.snapshot_inputs(font_paths)) if font_paths else (None, [])
     faces=preview_faces(bundled) if bundled else None
     destination=Path(output or manifest.parent/'build/preview').resolve()
     paths={ms:protect_artifact(destination/f'frame-{ms:06d}.png',inputs,'png') for ms in captures}

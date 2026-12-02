@@ -61,4 +61,4 @@ python tools/tinyrt.py install "$app/build/voice-assistant.trpkg" --transport bl
 
 动画使用 33 ms 时钟，画面无变化时调用 `draw_skip()`。配网、设置和重置页使用 24/36 px 随包字体，左上角返回箭头与右滑都能返回。
 
-随包字库只收录界面用到的字（约 200 个），由 SDK 从源码字符串自动收字。字体源文件 `dialogue.ttf` 基于 Noto Sans SC Medium，已重命名为 Badge Dialogue Medium，按 SIL Open Font License 1.1 分发。封面为 210×210 像素的原创绘图。[字体许可](OFL.txt)
+SDK 从源码字符串、默认标题和三种标题译文自动收字。24 px 字库用于大厅标题和应用界面，36 px 字库用于应用界面。字体源文件 `dialogue.ttf` 基于 Noto Sans SC Medium，已重命名为 Badge Dialogue Medium；标题所需的其余日文、韩文字形取自 SDK 随附的 Noto Sans CJK KR Medium 子集。两者均按 SIL Open Font License 1.1 分发。封面为 210×210 像素的原创绘图。[字体许可](OFL.txt)

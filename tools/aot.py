@@ -128,7 +128,7 @@ def pack_aot(manifest, wasm, output, wamrc=None, target='esp32s31'):
     tinyrt.check_graphics_imports(source)
     cover_bytes=package.encode_cover_png(snapshots[cover]) if cover else None
     metadata=tinyrt.package_metadata(app)
-    font, missing=font_pack.encode(app['font'],font_paths,font_inputs) if font_paths else (None, [])
+    font, missing=font_pack.encode(app,font_paths,font_inputs) if font_paths else (None, [])
     package.metadata_header(source,assets,has_font=font is not None,**metadata)
     if len(source)>package.MAX_PACKAGE_SIZE or len(assets)>package.MAX_PACKAGE_SIZE:
         raise ValueError('Wasm or resources exceed the package format limit')

@@ -1,7 +1,7 @@
 {
   "app_id": "flappy",
   "title": "Flappy Bird",
-  "version": 6,
+  "version": 7,
   "abi_version": 1,
   "permissions": 31,
   "memory_pages": 4,
@@ -9,6 +9,7 @@
   "sources": [
     "main.c"
   ],
+  "font": {"charset": "titles"},
   "cover": "cover.png",
   "assets": "resources.bin",
   "graphics": "raster"

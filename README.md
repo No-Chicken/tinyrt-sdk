@@ -356,6 +356,8 @@ if (n == 0 || n == -1) http_close(h);
 
 `source` 是应用目录内固定版本的 TTF/OTF。选择许可允许随应用分发的字体，并保留许可原文。收字范围包含源码中的非 ASCII 字符串字面量、`i18n/strings.csv`、可选的 UTF-8 `chars_file` 和可打印 ASCII。动态文本所需的字在 `chars_file` 补齐。`sizes` 可选 18、24、36、48 中的一个或多个。字库总长上限 512 KiB，建议优先按应用实际文字为单个字号生成。SDK 会报告每个字号的字形数量、位图大小和源字体中缺失的字符。发布时 `license` 为必填，SDK 将许可附入 `LICENSES.md`。
 
+应用大厅在固件 0.4.20 起可用包内 24 px 字形显示应用名称。声明 `font` 的应用会自动从 `title` 和 `titles` 收字并生成该字号，优先采用应用的 TTF/OTF。只需要大厅标题时，可用 `"font": {"charset": "titles"}`。SDK 随附一份离线 Noto Sans CJK KR Medium 子集，覆盖可打印 ASCII 与五个示例标题。用 `"font": {"sizes": [24]}` 可从这份共享源自动收集界面文字。开发者可在 `charset: "titles"` 模式一并指定应用目录内的 `source` 和 `license`，支持自定义字体及任意新名称。标题字形缺失会中止打包并列出 Unicode 码点。未声明 `font` 的应用沿用系统标题字体。
+
 应用可在 `i18n/strings.csv` 提供 `key,en,zh,ja,ko` 五列。构建时生成 `tinyrt_strings.h`，在源码包含后用 `tr(STR_HELLO)` 读取 `hello` 的当前系统语言文案，缺少的翻译回退到英语。应用也可以直接读取 `tinyrt_sys_info_v5_t`。字库和翻译表会自动提高包级别到 Level 5。
 
 Level 5 可在文本框的对齐字段加入 `TINYRT_TEXT_WRAP`，并用 `text_measure` 取得宽、高和行数。仅使用换行时在 `app.json` 显式声明 `"min_api_level": 5`。Level 5 也支持 8 KiB 单块存档，具体返回值见 [API 参考](docs/api.md)。

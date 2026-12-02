@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from unittest.mock import patch
 import package
+import font_pack
 
 WASM=b'\0asm\x01\0\0\0\0\x01\0'
 KW=dict(app_id='demo.fixture',title='Fixture',version=1,abi_version=1,permissions=15,
@@ -24,6 +25,22 @@ def meta(wasm):
     return bytes(raw)
 
 class SectionEnvelope(unittest.TestCase):
+    def test_custom_font_adds_a_title_face_with_every_translation(self):
+        root = Path(__file__).resolve().parents[2] / 'examples' / 'voice_assistant'
+        manifest = dict(title='A', titles={'zh':'线','ko':'성'},
+                        font={'source':'dialogue.ttf','sizes':[36]})
+        paths = font_pack.font_paths(root, manifest['font'], [], lambda base, name: base / name)
+        inputs = font_pack.snapshot_inputs(paths)
+        raw, _ = font_pack.encode(manifest, paths, inputs)
+        faces = font_pack.decode(raw)['faces']
+        self.assertEqual([face['px'] for face in faces], [24, 36])
+        count, offset = font_pack.FACE.unpack_from(raw, font_pack.HEADER.size)[4:6]
+        self.assertEqual(struct.unpack_from(f'<{count}I', raw, offset),
+                         tuple(sorted(map(ord, 'A线성'))))
+        manifest['titles']['zh'] = '\U0001f9d1'
+        with self.assertRaisesRegex(ValueError, 'U\\+1F9D1'):
+            font_pack.encode(manifest, paths, inputs)
+
     def test_required_api_level_combines_import_permissions_and_manifest(self):
         contract=package.abi_contract()
         contract['imports'].append(dict(name='future',since_level=2,permission=0))
