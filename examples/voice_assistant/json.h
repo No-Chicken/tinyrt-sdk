@@ -1,5 +1,5 @@
-#ifndef XIAOZHI_JSON_H
-#define XIAOZHI_JSON_H
+#ifndef VOICE_ASSISTANT_JSON_H
+#define VOICE_ASSISTANT_JSON_H
 
 #include <stdbool.h>
 #include <stdint.h>

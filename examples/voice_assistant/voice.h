@@ -1,5 +1,5 @@
-#ifndef XIAOZHI_VOICE_H
-#define XIAOZHI_VOICE_H
+#ifndef VOICE_ASSISTANT_VOICE_H
+#define VOICE_ASSISTANT_VOICE_H
 #include <stdbool.h>
 #include <stdint.h>
 

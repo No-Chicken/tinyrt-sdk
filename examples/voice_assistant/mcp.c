@@ -32,7 +32,7 @@ bool mcp_reply(json_value_t envelope,const char *session,writer_t *out){
     append(out,",\"payload\":{\"jsonrpc\":\"2.0\",\"id\":");append_n(out,id.p,id.n);
     if(json_is(method,"initialize")){
         append(out,",\"result\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"tools\":{}},"
-                   "\"serverInfo\":{\"name\":\"magie-xiaozhi\",\"version\":\"1.0.0\"}}");
+                   "\"serverInfo\":{\"name\":\"voice-assistant\",\"version\":\"2.0.0\"}}");
     } else if(json_is(method,"ping")){
         append(out,",\"result\":{}");
     } else if(json_is(method,"tools/list")){

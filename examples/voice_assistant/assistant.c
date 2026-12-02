@@ -123,7 +123,7 @@ static void post(bool activate,uint32_t now){
     else {
         append(&b,"{\"version\":2,\"language\":\"zh-CN\",\"mac_address\":");append_string(&b,mac);
         append(&b,",\"uuid\":");append_string(&b,binding.uuid);
-        append(&b,",\"application\":{\"name\":\"magie-xiaozhi\",\"version\":\"1.0.0\"},"
+        append(&b,",\"application\":{\"name\":\"voice-assistant\",\"version\":\"2.0.0\"},"
                   "\"board\":{\"type\":\"wifi\",\"name\":\"magie\",\"mac\":");append_string(&b,mac);
         append(&b,"},\"protocol\":{\"features\":{\"mcp\":true}}}");
     }

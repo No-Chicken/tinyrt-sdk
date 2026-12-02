@@ -1,12 +1,12 @@
 {
-  "app_id": "xiaozhi",
-  "title": "XiaoZhi",
+  "app_id": "voice-assistant",
+  "title": "Voice Assistant",
   "titles": {
-    "zh": "小智",
-    "ja": "小智",
-    "ko": "샤오즈"
+    "zh": "语音助手",
+    "ja": "音声アシスタント",
+    "ko": "음성 도우미"
   },
-  "version": 1,
+  "version": 2,
   "abi_version": 1,
   "min_api_level": 10,
   "permissions": 7519,
@@ -15,6 +15,8 @@
   "sources": [
     "main.c",
     "ui.c",
+    "face.c",
+    "gfx.c",
     "assistant.c",
     "voice.c",
     "json.c",
@@ -23,10 +25,11 @@
   "font": {
     "source": "dialogue.ttf",
     "sizes": [
-      18
+      24,
+      36
     ],
-    "chars_file": "dialogue-characters.txt",
     "license": "OFL.txt"
   },
+  "assets": "icons.bin",
   "cover": "cover.png"
 }
