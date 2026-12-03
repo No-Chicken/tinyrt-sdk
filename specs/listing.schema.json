@@ -89,6 +89,9 @@
             "minLength": 1,
             "maxLength": 200
           },
+          "capture": {
+            "enum": ["device", "wamr-preview"]
+          },
           "caption": {
             "type": "string",
             "minLength": 1,
@@ -100,11 +103,7 @@
             "required": [
               "at_ms"
             ],
-            "not": {
-              "required": [
-                "file"
-              ]
-            }
+            "properties": {"file": false, "capture": false}
           },
           {
             "required": [

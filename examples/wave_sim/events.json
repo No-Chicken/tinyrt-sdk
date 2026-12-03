@@ -1,11 +1,16 @@
 [
   {"ms":100,"kind":"motion","x":0,"y":700,"arg":700},
   {"ms":1000,"kind":"motion","x":700,"y":0,"arg":700},
-  {"ms":2000,"kind":"key_press","x":1,"y":1},
-  {"ms":2050,"kind":"key_release","x":1,"y":0},
   {"ms":2600,"kind":"press","x":233,"y":233},
   {"ms":3150,"kind":"release","x":233,"y":233},
   {"ms":3500,"kind":"motion","x":-700,"y":0,"arg":700},
-  {"ms":4500,"kind":"motion","x":0,"y":-700,"arg":700},
-  {"ms":5500,"kind":"motion","x":0,"y":0,"arg":1000}
+  {"ms":13800,"kind":"press","x":233,"y":205},
+  {"ms":14360,"kind":"release","x":233,"y":205},
+  {"ms":15100,"kind":"press","x":210,"y":240},
+  {"ms":15170,"kind":"release","x":210,"y":240},
+  {"ms":16400,"kind":"motion","x":850,"y":500,"arg":180},
+  {"ms":23150,"kind":"press","x":235,"y":206},
+  {"ms":23730,"kind":"release","x":235,"y":206},
+  {"ms":24600,"kind":"press","x":233,"y":233},
+  {"ms":24660,"kind":"release","x":233,"y":233}
 ]

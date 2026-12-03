@@ -58,7 +58,7 @@ def load_inputs(app, preview_ms):
         else:
             name = shot['file']
             if '\\' in name or ':' in name or '..' in Path(name).parts:
-                raise ValueError('device screenshot must be an app-relative path')
+                raise ValueError('screenshot must be an app-relative path')
             path = tinyrt.local_file(root,name)
             raw = bounded(path,name,1048576)
             png(raw,name,(466,466),1048576)
@@ -334,7 +334,8 @@ def make_release(args):
                     raw = bounded(stage_root/'preview'/f'frame-{shot["at_ms"]:06d}.png',path,1048576)
                     capture = 'wamr-preview'
                 else:
-                    raw = snapshots[tinyrt.local_file(root,shot['file'])]; capture = 'device'
+                    raw = snapshots[tinyrt.local_file(root,shot['file'])]
+                    capture = shot.get('capture', 'device')
                 image = png(raw,path,(466,466),1048576)
                 encoded = io.BytesIO(); image.save(encoded,format='PNG')
                 final = encoded.getvalue(); png(final,path,(466,466),1048576)

@@ -21,16 +21,16 @@
   "device_verified": false,
   "screenshots": [
     {
-      "at_ms": 32,
-      "caption": "准备"
+      "at_ms": 330,
+      "caption": "准备起飞"
     },
     {
-      "at_ms": 9900,
-      "caption": "飞行中"
+      "at_ms": 10230,
+      "caption": "穿过管道，已得 3 分"
     },
     {
-      "at_ms": 14000,
-      "caption": "结算"
+      "at_ms": 14330,
+      "caption": "本局结算，获得 4 分"
     }
   ]
 }

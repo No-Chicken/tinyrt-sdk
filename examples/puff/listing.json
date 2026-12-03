@@ -23,7 +23,23 @@
   "screenshots": [
     {
       "at_ms": 1500,
-      "caption": "Puff"
+      "caption": "从冒险模式出发"
+    },
+    {
+      "at_ms": 2400,
+      "caption": "在花园地图选择关卡"
+    },
+    {
+      "at_ms": 10000,
+      "caption": "收集金币，飞向终点旗"
+    },
+    {
+      "at_ms": 11500,
+      "caption": "第一关获得两颗星"
+    },
+    {
+      "at_ms": 17000,
+      "caption": "在蜂巢小路拾取护盾"
     }
   ]
 }

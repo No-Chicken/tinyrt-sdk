@@ -8,5 +8,11 @@
   "full_bleed": true,
   "rights": {"status":"unverified","note":"代码和素材来源见 LICENSES.md。"},
   "device_verified": false,
-  "screenshots": [{"at_ms":0,"caption":"首次配网"}]
+  "screenshots": [
+    {"at_ms":0,"caption":"首次配网"},
+    {"file":"screenshots/ready.png","capture":"wamr-preview","caption":"待机表情（离线仿真）"},
+    {"file":"screenshots/listening.png","capture":"wamr-preview","caption":"聆听时的表情（离线仿真）"},
+    {"file":"screenshots/thinking.png","capture":"wamr-preview","caption":"托腮思考（离线仿真）"},
+    {"file":"screenshots/speaking.png","capture":"wamr-preview","caption":"播报时的表情（离线仿真）"}
+  ]
 }

@@ -65,7 +65,7 @@ release 默认为 wasm-aot，`--target` 选择 AOT 设备目标（默认 `esp32s
 }
 ```
 
-截图也可用 `{"file":"screenshots/device.png","caption":"真机"}`，必须原本为 466×466 单帧 PNG。
+截图也可用 `{"file":"screenshots/device.png","caption":"真机"}`，必须原本为 466×466 单帧 PNG。导入已保存的 WAMR 仿真截图时，在该条目写 `"capture":"wamr-preview"`；文件截图默认来源为真机。
 at_ms 与 file 二选一，1–6 张。封面必须为 210×210 RGB/RGBA PNG、≤64 KiB。
 三个 Markdown 必须 UTF-8 无 BOM、LF、各≤64 KiB。未知字段、重复键、超时和错误尺寸都报错。
 应用版本唯一来源是 app.json.version；ZIP 名称、应用包和 release.json 使用同一个整数。listing 不允许 display_version。

@@ -29,6 +29,8 @@ Schema 2, ABI 1 and package format 1 are independent protocol versions.
 See [version-management.md](version-management.md) for compatibility and identity.
 
 Screenshot entries require exactly one of at_ms and file; caption is optional.
+File entries default to `capture: "device"`. Use `capture: "wamr-preview"`
+when the supplied PNG was captured from the WAMR simulator.
 1-6 entries appear in listing order as screenshots/01.png ... 06.png. at_ms is
 WAMR virtual time, bounded by --preview-ms (default/hard maximum 60000 ms).
 Optional events.json uses the existing run event format, within that duration.

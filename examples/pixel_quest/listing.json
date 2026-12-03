@@ -26,15 +26,19 @@
   "screenshots": [
     {
       "at_ms": 500,
-      "caption": "标题"
+      "caption": "标题与操作提示"
     },
     {
-      "at_ms": 6600,
-      "caption": "第一关：宝石箱与甲虫"
+      "at_ms": 4356,
+      "caption": "跃起收集宝石"
     },
     {
-      "at_ms": 9000,
-      "caption": "收集宝石"
+      "at_ms": 5100,
+      "caption": "宝石箱下遇到甲虫"
+    },
+    {
+      "at_ms": 9600,
+      "caption": "手柄断开后暂停"
     }
   ]
 }

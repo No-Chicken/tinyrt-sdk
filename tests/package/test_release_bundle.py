@@ -114,6 +114,14 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_release()
 
+    def test_imported_screenshots_keep_their_capture_source(self):
+        Image.new('RGB', (466, 466)).save(self.app/'screen.png')
+        self.write_json('listing.json', dict(self.listing, screenshots=[
+            dict(file='screen.png'), dict(file='screen.png', capture='wamr-preview')]))
+        archive = Path(self.run_release()['zip'])
+        shots = self.release.validate_bundle(archive.read_bytes())['screenshots']
+        self.assertEqual([shot['capture'] for shot in shots], ['device', 'wamr-preview'])
+
     def test_extended_quotas_require_level_four_through_release(self):
         self.manifest.update(memory_pages=20, budget=125000, min_api_level=3)
         self.write_json('app.json', self.manifest)
