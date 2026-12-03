@@ -4,7 +4,7 @@
 
 客户版固件先运行 `python tools/tinyrt.py build examples/pixel_quest` 和 `python tools/tinyrt.py pack examples/pixel_quest`。在设备应用大厅打开“添加”页，运行 `python tools/tinyrt.py install examples/pixel_quest/build/pixel-quest.trpkg --transport ble`，在设备上确认安装，再从大厅启动。
 
-目标设备为 Magie S31，最低固件为 0.1.0（ABI 1.1）。使用 SDK 的 `pack` 或 `release` 生成包含 S31 AOT 的包。
+目标设备为 Magie S31，最低固件为 0.4.22（TinyRT ABI 1 / API Level 11）。使用 SDK 的 `pack` 或 `release` 生成包含 S31 AOT 的包。
 
 应用发布版本唯一来源为 app.json.version，构建不自动递增。应用 ID 为 `pixel-quest`。
 

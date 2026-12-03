@@ -37,7 +37,7 @@ python tools/tinyrt.py pack examples/puff
 python tools/tinyrt.py install examples/puff/build/puff.trpkg
 ```
 
-需要 ABI 1.3、固件 0.4.0 及以上；设备只运行 AOT，`pack` 默认生成 S31 AOT 包。
+安装此包需要 Magie S31 固件 0.4.22 及以上（TinyRT ABI 1 / API Level 11）。设备只运行 AOT，`pack` 默认生成 S31 AOT 包。
 
 ## 上传网站
 
