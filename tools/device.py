@@ -4,6 +4,7 @@ import getpass
 import sys
 import time
 import threading
+import unicodedata
 import warnings
 import json
 import struct
@@ -52,11 +53,13 @@ def _read_text_value(focus, from_stdin):
         except UnicodeDecodeError:
             raise ValueError('标准输入必须是有效的 UTF-8') from None
     else:
+        hint = ''.join(ch if ch.isprintable() or unicodedata.category(ch) == 'Zs' else '�'
+                       for ch in focus.hint) or '输入框'
         # getpass may otherwise fall back to visible input when no secure terminal is available.
         with warnings.catch_warnings():
             warnings.simplefilter('error', getpass.GetPassWarning)
             try:
-                line = getpass.getpass(f'{focus.hint or "输入框"}（输入隐藏，回车提交）：')
+                line = getpass.getpass(f'{hint}（输入隐藏，回车提交）：')
             except getpass.GetPassWarning:
                 raise RuntimeError('当前终端不支持隐藏输入；请使用私有管道和 --stdin') from None
         try:

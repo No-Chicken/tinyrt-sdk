@@ -233,8 +233,6 @@ class Bridge:
             value.decode("utf-8")
         except UnicodeDecodeError:
             raise ValueError("invalid TEXT_FOCUS encoding") from None
-        if hint and not hint.isprintable():
-            raise ValueError("invalid TEXT_FOCUS hint")
         return TextFocus(token, flags, limit, hint, value_len, value)
 
     def text_commit(self, token, value: bytes):

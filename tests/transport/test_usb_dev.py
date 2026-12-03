@@ -116,13 +116,13 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
 class DebugTests(unittest.TestCase):
     def test_text_focus_wire_layout_and_secret_mask(self):
         bridge = device.debug.Bridge(None)
-        hint = '名称'.encode()
+        hint = 'Wi-Fi　名称'.encode()
         value = '中文'.encode()
         header = struct.pack('<IBHBH', 0x12345678, 0, 32, len(hint), len(value))
         with patch.object(bridge, 'call', return_value=header + hint + value) as request:
             focus = bridge.text_focus()
             request.assert_called_once_with(0x23)
-            self.assertEqual((focus.token, focus.hint, focus.value), (0x12345678, '名称', value))
+            self.assertEqual((focus.token, focus.hint, focus.value), (0x12345678, 'Wi-Fi　名称', value))
         header = struct.pack('<IBHBH', 9, 1, 64, 0, 17)
         with patch.object(bridge, 'call', return_value=header):
             focus = bridge.text_focus()
@@ -168,7 +168,7 @@ class DebugTests(unittest.TestCase):
 
     def test_text_cli_reprompts_on_stale_focus_without_replaying_input(self):
         bridge = device.debug.Bridge(None)
-        focus1 = device.debug.TextFocus(5, 0, 32, '网络', 0, b'')
+        focus1 = device.debug.TextFocus(5, 0, 32, '网络　名称\x1b[31m\x9b\u202e\n', 0, b'')
         focus2 = device.debug.TextFocus(6, 1, 64, '密码', 8, b'')
         output = io.StringIO()
         with (patch.object(device, 'open_debug', return_value=contextlib.nullcontext(bridge)) as opened,
@@ -180,6 +180,7 @@ class DebugTests(unittest.TestCase):
             device.edit_text('COM8', False)
         opened.assert_called_once_with('COM8')
         self.assertEqual(hidden.call_count, 2)
+        self.assertEqual(hidden.call_args_list[0].args, ('网络　名称�[31m���（输入隐藏，回车提交）：',))
         self.assertEqual([call.args for call in commit.call_args_list], [(5, b'old-value'), (6, b'new-value')])
         self.assertNotIn('old-value', output.getvalue())
         self.assertNotIn('new-value', output.getvalue())
