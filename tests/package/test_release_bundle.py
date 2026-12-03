@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from PIL import Image
+from PIL import Image, PngImagePlugin
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -50,6 +50,7 @@ class ReleaseTests(unittest.TestCase):
         for name in ('README.md', 'CHANGELOG.md', 'LICENSES.md'):
             (self.app / name).write_bytes(b'# Test\n')
         Image.new('RGB', (210, 210), '#101418').save(self.app / 'cover.png')
+        Image.new('RGB', (640, 400), '#254463').save(self.app / 'poster.png')
         self.args = argparse.Namespace(app=self.app, cc='compiler', runner=self.app/'runner',
                                        variant='wasm-aot', output=None, channel='development',
                                        wamrc=None, target='esp32s31',
@@ -98,7 +99,9 @@ class ReleaseTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(before)) as z:
             self.assertEqual(z.namelist(), ['release.json', 'package.trpkg', 'cover.png',
                                            'README.md', 'CHANGELOG.md', 'LICENSES.md',
-                                           'screenshots/01.png', 'build/report.json'])
+                                           'screenshots/01.png', 'build/report.json', 'poster.png'])
+            self.assertEqual(z.read('poster.png'), (self.app/'poster.png').read_bytes())
+            self.assertEqual(z.read('poster.png'), (archive.with_suffix('')/'poster.png').read_bytes())
             for name in ('release.json', 'build/report.json'):
                 self.assertNotIn(str(self.app).encode(), z.read(name))
         self.assertEqual(archive.name, 'demo.test-v1-wasm-aot.zip')
@@ -223,6 +226,67 @@ class ReleaseTests(unittest.TestCase):
             for item in reversed(source.infolist()): dest.writestr(item,source.read(item))
         with self.assertRaises(ValueError):
             self.release.validate_bundle(output.getvalue())
+
+    def test_legacy_bundle_requires_explicit_opt_in_and_can_be_replaced(self):
+        archive = Path(self.run_release()['zip'])
+        folder = archive.with_suffix('')
+        with zipfile.ZipFile(archive) as current:
+            files = {name:current.read(name) for name in current.namelist() if name != 'poster.png'}
+        legacy = self.release.archive_bytes(files,self.args.built_at)
+        with self.assertRaisesRegex(ValueError,'poster.png'):
+            self.release.validate_bundle(legacy)
+        self.assertEqual(self.release.validate_bundle(legacy,allow_missing_poster=True)['app_id'],'demo.test')
+        invalid = self.release.archive_bytes({**files, 'poster.png': b'not PNG'}, self.args.built_at)
+        with self.assertRaisesRegex(ValueError,'poster.png'):
+            self.release.validate_bundle(invalid, allow_missing_poster=True)
+        archive.write_bytes(legacy)
+        (folder/'poster.png').unlink()
+        self.run_release()
+        with zipfile.ZipFile(archive) as updated:
+            self.assertEqual(updated.namelist()[-1],'poster.png')
+
+    def test_poster_checks_size_aspect_format_frames_and_decode_budget_before_build(self):
+        poster = self.app/'poster.png'
+        good = poster.read_bytes()
+        def encode(size, fmt, **kwargs):
+            output = io.BytesIO()
+            Image.new('RGB',size).save(output,format=fmt,**kwargs)
+            return output.getvalue()
+        huge = bytearray(good)
+        struct.pack_into('>II',huge,16,80000,50000)
+        corrupt = bytearray(good)
+        corrupt[corrupt.index(b'IDAT') + 4] ^= 1
+        cases = ((None,'poster.png'), (encode((639,400),'PNG'),'640x400'),
+                 (encode((640,401),'PNG'),'16:10'), (encode((640,400),'JPEG'),'PNG'),
+                 (encode((640,400),'PNG',save_all=True,
+                         append_images=[Image.new('RGB',(640,400),'white')]),'single-frame'),
+                 (good.ljust(512001,b'\0'),'size limit'), (huge,'pixel decoding limit'), (corrupt,'invalid PNG data'))
+        for content, message in cases:
+            with self.subTest(message=message):
+                if content is None:
+                    poster.unlink()
+                else:
+                    poster.write_bytes(content)
+                with patch.object(tinyrt,'build') as build, self.assertRaisesRegex(ValueError,message):
+                    self.release.make_release(self.args)
+                build.assert_not_called()
+
+    def test_full_screenshot_set_with_poster_at_byte_limit(self):
+        # A valid ancillary text chunk pads the true PNG to exactly the site limit.
+        poster = self.app / 'poster.png'
+        image = Image.new('RGB', (1600, 1000))
+        image.save(poster)
+        metadata = PngImagePlugin.PngInfo()
+        text_chunk_overhead = 12 + len(b'Comment\x00')
+        metadata.add_text('Comment', 'a' * (512000 - poster.stat().st_size - text_chunk_overhead))
+        image.save(poster, pnginfo=metadata)
+        self.assertEqual(poster.stat().st_size, 512000)
+        self.listing['screenshots'] = [dict(at_ms=32*i) for i in range(1, 7)]
+        self.write_json('listing.json', self.listing)
+        archive = Path(self.run_release()['zip'])
+        with zipfile.ZipFile(archive) as current:
+            self.assertEqual(current.namelist()[-3:], ['screenshots/06.png', 'build/report.json', 'poster.png'])
+        self.assertEqual(len(self.release.validate_bundle(archive.read_bytes())['screenshots']), 6)
 
     def test_events_keep_existing_run_encoding_and_timing_rules(self):
         (self.app/'events.json').write_bytes(b'\xef\xbb\xbf[\r\n{"ms":33,"kind":"press","x":1,"y":1}\r\n]\r\n')

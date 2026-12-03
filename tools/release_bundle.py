@@ -17,7 +17,7 @@ import zipfile
 import package
 import preview
 import tinyrt
-from release_validation import (DOCS, check_schema, digest, file_record, inspect_package,
+from release_validation import (DOCS, MAX_ZIP, POSTER_MAX_BYTES, check_poster, check_schema, digest, file_record, inspect_package,
                                 check_report, json_bytes, png, read_json, text_bytes, validate_bundle)
 
 
@@ -46,6 +46,8 @@ def load_inputs(app, preview_ms):
     if manifest.get('cover') != 'cover.png': raise ValueError('app.json cover must be cover.png')
     files = {'cover.png': bounded(tinyrt.local_file(root,'cover.png'),'cover.png',65536)}
     png(files['cover.png'],'cover.png',(210,210),65536)
+    files['poster.png'] = bounded(tinyrt.local_file(root,'poster.png'),'poster.png',POSTER_MAX_BYTES)
+    check_poster(files['poster.png'])
     for name in DOCS:
         files[name] = text_bytes(bounded(tinyrt.local_file(root,name),name,65536),name,65536)
     snapshots = {manifest_path:manifest_path.read_bytes(),listing_path:listing_raw}
@@ -163,7 +165,8 @@ def protect_delivery(folder, archive, inputs):
                 raise ValueError('release output would overwrite an input')
     if archive.exists():
         if not archive.is_file(): raise ValueError('existing ZIP output is not a file')
-        previous = validate_bundle(bounded(archive,'existing release ZIP',12*1024*1024), require_current_core=False)
+        previous = validate_bundle(bounded(archive,'existing release ZIP',MAX_ZIP),
+                                   require_current_core=False, allow_missing_poster=True)
         if folder.name != f"{previous['app_id']}-v{previous['version']}-{previous['variant']}":
             raise ValueError('existing ZIP identity does not match output directory')
     if folder.exists():
@@ -365,7 +368,7 @@ def make_release(args):
             manifest['build']['report'] = file_record('build/report.json',report_raw)
             files = {'release.json':json_bytes(manifest),'package.trpkg':package_raw,**assets,**shot_files,'build/report.json':report_raw}
             # Explicit order is independent of caller dictionaries.
-            names = ['release.json','package.trpkg','cover.png',*DOCS,*shot_files,'build/report.json']
+            names = ['release.json','package.trpkg','cover.png',*DOCS,*shot_files,'build/report.json','poster.png']
             files = {name:files[name] for name in names}
             return files, archive_bytes(files,built_at)
         files, raw_zip = assemble()

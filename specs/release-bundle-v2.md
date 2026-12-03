@@ -7,12 +7,19 @@ It does not download tools, upload files or publish to a server.
 
 ## Inputs and versions
 
-Keep the existing app.json contract. Add listing.json, cover.png, README.md,
+Keep the existing app.json contract. Add listing.json, cover.png, poster.png, README.md,
 CHANGELOG.md and LICENSES.md. The three Markdown files must be nonempty UTF-8
 without BOM, use LF and be at most 64 KiB each. Cover is a single-frame RGB/RGBA
 210x210 PNG at most 64 KiB; app.json must point to it. Listing follows
 [listing.schema.json](listing.schema.json); unknown fields, duplicate keys and
 nonstandard JSON numbers are errors. The handoff's "four Markdown files" is a typo.
+
+Place a single-frame `poster.png` beside `app.json` for the community card.
+Use a 16:10 landscape image of at least 640×400 pixels (recommended 1600×1000),
+at most 512,000 bytes. The SDK caps decoded poster size at 16,777,216 pixels.
+The SDK uses PNG for new releases. The website also
+accepts JPEG and WebP from other producers. The website reads the poster by
+filename. It has no entry in the schema-v2 manifest or the device package.
 
 app.json.version is the sole positive uint32 application release version.
 ZIP names, signed package metadata and release.json.version use that integer.
@@ -66,6 +73,7 @@ CHANGELOG.md
 LICENSES.md
 screenshots/01.png ... screenshots/06.png
 build/report.json
+poster.png
 ```
 
 No enclosing folder or directory entries. Producer uses ZIP_STORED with fixed

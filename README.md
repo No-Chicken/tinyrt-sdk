@@ -27,27 +27,28 @@ Wave 为 40×40 网格、400 粒子的二维水面效果，见 [Wave 示例](exa
 
 ## 一键生成网站交付 ZIP
 
-安装 requirements.txt 并准备本地工具后，从 SDK 根目录执行：
+安装 requirements.txt 并准备本地工具后，从 SDK 根目录打包已带海报的语音助手示例：
 
 ```powershell
-python tools/tinyrt.py release examples/flappy --cc path/to/zig.exe
-python tools/tinyrt.py release examples/puff --cc path/to/zig.exe
+python tools/tinyrt.py release examples/voice_assistant --cc path/to/zig.exe
 ```
 
-设置 `TINYRT_CC` 后也可执行 `make release APP=examples/flappy`。
+设置 `TINYRT_CC` 后也可执行 `make release APP=examples/voice_assistant`。
 Windows 没有 make 时直接使用 Python 命令。
 
 命令离线完成资料检查、原生测试（如有）、编译、真实 WAMR 截图、打包、网站 v2 清单和 ZIP 自检。
-本项目只交付 AOT：Flappy 输出 `examples/flappy/release/<app_id>-v<version>-wasm-aot.zip` 及同名展开目录。
-ZIP 包含应用包、封面、截图、README、CHANGELOG、LICENSES、清单和构建报告。
+本项目只交付 AOT。输出位于应用目录的 `release/<app_id>-v<version>-wasm-aot.zip` 及同名展开目录。
+ZIP 包含应用包、设备封面、截图、README、CHANGELOG、LICENSES、清单、构建报告和作品海报。
 release 默认为 wasm-aot，`--target` 选择 AOT 设备目标（默认 `esp32s31`，使用仓库内 `tools/toolchains/esp32s31/windows-x64/wamrc.exe`）。
 `--output` 指定输出目录。`.wasm` 用于编译和桌面预览，AOT 包内保留源 Wasm 供复编译比对。S31 安装要求兼容的 AOT section。
 失败保留此前完整交付件；诊断报告写入应用 `build/release-report.json`（安全可写时）。
-每个 `new` 模板都带有发布资料和占位封面，可在项目目录运行发布流程。新建时排除 build、release、zig-cache 和 Python 缓存。
+每个 `new` 模板都带有发布文案和占位封面。为作品准备海报后即可运行发布流程。新建时排除 build、release、zig-cache 和 Python 缓存。
 
 `pack` 输出供设备安装的 `.trpkg`；上传网站使用 `release` 输出的 ZIP，例如 `examples/puff/release/puff-v<version>-wasm-aot.zip`。ZIP 由工具统一生成清单、文件摘要和校验结果。
 
-开发者维护 listing.json、三个 Markdown 和封面。完整 listing 示例：
+开发者维护 listing.json、三个 Markdown、设备封面和作品海报。在 `app.json` 旁放一张 `poster.png`，用于应用广场的作品卡片。SDK 要求单帧 PNG、16:10 横图、至少 640×400，建议 1600×1000，最大 512,000 字节。`release` 会校验图片，并把它放在 ZIP 根目录的最后一项。设备大厅使用原有的 `cover.png`。[Magie Play 发布指南](https://magie-play.com/#docs-release)
+
+完整 listing 示例：
 
 ```json
 {

@@ -13,6 +13,9 @@ import package
 import tinyrt
 
 DOCS = ('README.md', 'CHANGELOG.md', 'LICENSES.md')
+POSTER_MAX_BYTES = 512000
+# Local decoding budget for untrusted PNGs, independent of the website's file limit.
+POSTER_MAX_PIXELS = 16 * 1024 * 1024
 # 包本身只受 SDK 格式上限约束；其余文件合计最多约 7 MiB，ZIP 再留 1 MiB 头部余量。
 MAX_EXPANDED = package.MAX_PACKAGE_SIZE + 8 * 1024 * 1024
 MAX_ZIP = MAX_EXPANDED + 1024 * 1024
@@ -56,7 +59,7 @@ def check_schema(value, name):
         package.required_api_level(None, value['package']['permissions'])
 
 
-def png(raw, name, size, limit):
+def png(raw, name, size, limit, *, return_rgba=True):
     if not 1 <= len(raw) <= limit or raw[:8] != b'\x89PNG\r\n\x1a\n':
         raise ValueError(f'{name}: invalid PNG or exceeds size limit')
     if len(raw) < 33 or struct.unpack_from('>II', raw, 16) != size:
@@ -69,7 +72,22 @@ def png(raw, name, size, limit):
         image.load()
         if size == (210, 210) and image.mode not in ('RGB', 'RGBA'):
             raise ValueError(f'{name}: cover must be RGB or RGBA')
-        return image.convert('RGBA')
+        if return_rgba:
+            return image.convert('RGBA')
+
+
+def check_poster(raw):
+    if not 33 <= len(raw) <= POSTER_MAX_BYTES or raw[:16] != b'\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR':
+        raise ValueError('poster.png: requires a PNG of at most 512000 bytes')
+    width, height = struct.unpack_from('>II', raw, 16)
+    if width < 640 or height < 400 or width * 10 != height * 16:
+        raise ValueError('poster.png: requires a 16:10 image of at least 640x400')
+    if width * height > POSTER_MAX_PIXELS:
+        raise ValueError('poster.png: exceeds the SDK pixel decoding limit')
+    try:
+        png(raw, 'poster.png', (width, height), POSTER_MAX_BYTES, return_rgba=False)
+    except (OSError, SyntaxError, EOFError, struct.error) as error:
+        raise ValueError('poster.png: invalid PNG data') from error
 
 
 def sections(raw):
@@ -129,27 +147,31 @@ def check_report(raw):
     return report
 
 
-def validate_bundle(raw, *, require_current_core=True):
-    """Local content validation; server account and app ID ownership are separate."""
+def validate_bundle(raw, *, require_current_core=True, allow_missing_poster=False):
+    """Validate a release. Only opt into a missing poster when checking historical ZIPs."""
     if len(raw) > MAX_ZIP: raise ValueError('ZIP exceeds %d MiB' % (MAX_ZIP >> 20))
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             entries = archive.infolist()
-            if not 7 <= len(entries) <= 13: raise ValueError('invalid ZIP entry count')
+            if not 7 <= len(entries) <= 14: raise ValueError('invalid ZIP entry count')
             names = [entry.filename for entry in entries]
             if len(set(name.casefold() for name in names)) != len(names):
                 raise ValueError('duplicate ZIP paths')
+            if 'poster.png' in names and max(entries, key=lambda item: item.header_offset).filename != 'poster.png':
+                raise ValueError('poster.png must be the final ZIP member')
             files = {}; total = 0
             for entry in entries:
                 name = entry.filename
-                if not re.fullmatch(r'(release\.json|package\.trpkg|cover\.png|README\.md|CHANGELOG\.md|LICENSES\.md|screenshots/0[1-6]\.png|build/report\.json)', name):
+                if not re.fullmatch(r'(release\.json|package\.trpkg|cover\.png|poster\.png|README\.md|CHANGELOG\.md|LICENSES\.md|screenshots/0[1-6]\.png|build/report\.json)', name):
                     raise ValueError('ZIP path not allowed: '+name)
                 mode = entry.external_attr >> 16
                 if (entry.flag_bits & 1 or entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
                         or entry.is_dir() or (stat.S_IFMT(mode) not in (0, stat.S_IFREG))
                         or entry.create_version >= 45 or entry.extract_version >= 45):
                     raise ValueError('unsupported ZIP entry: '+name)
-                limit = package.MAX_PACKAGE_SIZE if name == 'package.trpkg' else 1048576 if name.startswith('screenshots/') else 262144 if name == 'build/report.json' else 32768 if name == 'release.json' else 65536
+                limit = {'package.trpkg': package.MAX_PACKAGE_SIZE, 'poster.png': POSTER_MAX_BYTES,
+                         'build/report.json': 262144, 'release.json': 32768}.get(
+                             name, 1048576 if name.startswith('screenshots/') else 65536)
                 with archive.open(entry) as stream:
                     data = stream.read(limit+1)
                     if len(data) > limit or stream.read(1): raise ValueError('ZIP file exceeds limit: '+name)
@@ -164,6 +186,11 @@ def validate_bundle(raw, *, require_current_core=True):
     shots = manifest['screenshots']
     expected = ['release.json','package.trpkg','cover.png',*DOCS] + [f'screenshots/{i:02d}.png' for i in range(1,len(shots)+1)]
     if manifest['build']['report'] is not None: expected.append('build/report.json')
+    if 'poster.png' in files:
+        expected.append('poster.png')
+        check_poster(files['poster.png'])
+    elif not allow_missing_poster:
+        raise ValueError('missing required poster.png')
     if names != expected: raise ValueError('ZIP files missing, unregistered or out of order')
     records = [manifest[key] for key in ('package','cover','readme','changelog','licenses')] + shots
     if manifest['build']['report'] is not None: records.append(manifest['build']['report'])

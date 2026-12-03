@@ -4,7 +4,7 @@
 
 本文规定从开发应用、准备 PNG 素材、构建应用包，到上传 ZIP、网站解析、审核、下载和设备安装的完整流程。网站接收一个 ZIP，设备只接收其中的 `.trpkg`。v1 采用一个 ZIP 对应一个应用版本的一种构建产物。
 
-本文定义 release.json、上传 ZIP 布局与网站对接契约；v2 增量见 [release-bundle-v2.md](release-bundle-v2.md)。
+本文保留 v1 的 release.json、上传 ZIP 布局与网站对接契约。当前 SDK 的发布 ZIP 使用 v2，并要求在 ZIP 根目录最后放入作品海报 `poster.png`。尺寸、格式和打包流程见 [v2 发布规则](release-bundle-v2.md)。
 
 ## 1. 包类型
 
