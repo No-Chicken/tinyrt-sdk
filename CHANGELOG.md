@@ -5,6 +5,7 @@
 - `font` 新增 `faces`：每个字号可指定字体编号、TTF/OTF 和自己的字符集（`chars` 或 `chars_file`），只存该字号用到的字。`sizes` 可用 12–96 任意字号，最多 16 个字号。
 - 大厅标题字号从 24 px 改为 28 px，与「添加应用」一致，固件直接绘制、不缩放。打包时自动从 `title` 和 `titles` 收字。
 - 声明 `font` 的包最低为 Level 11，需要固件 0.4.22。代码中用 `TR_FONT(family, px)` 选择字号，直接写 18/24/36/48 不变。
+- 开发固件支持从 SDK 运行 `python tools/tinyrt.py text --port COM9`，经 USB 填写前台应用的 Level 9 焦点输入框。终端隐藏键入内容，自动化可通过 `--stdin` 提交一行 UTF-8。
 
 ## 0.4.7 — 2026-12-02
 

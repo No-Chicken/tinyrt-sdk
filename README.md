@@ -196,8 +196,8 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 
 Level 9 用“焦点”取代 Level 8 的字段表单：应用自己画输入框，用户点中某个框时调用 `text_focus`，已绑定的手机或电脑上唯一的输入框立即切到这个框，两端实时双向同步。仍使用 REMOTE_INPUT（4096）权限，不需要调用 `link_open`/`link_close`，宿主随焦点自动开关 BLE 输入窗口。
 
-- `text_focus(flags, max, hint, hint_len, text, text_len, caret)`：声明或切换焦点。flags 可取 `TINYRT_TEXT_SECRET`（双端密文，宿主不回显内容）、`TINYRT_TEXT_MULTILINE`（允许换行），以及一个键盘类型 `TINYRT_TEXT_KIND_TEXT/NUMBER/URL/ASCII`。max 为 1..256 字节，hint 是编辑端的标签（≤ 32 字节），text 是框里已有的内容，caret 为 −1 表示末尾。返回 0 表示已有编辑端可用，−2 表示没有已绑定设备（本地焦点照常有效，可改用屏幕键盘），−1 表示参数无效。
-- `TINYRT_EV_EDIT`（16）：编辑端每次改动都会触发，最多每秒 20 次，最后的值和完成动作一定送达。x 为光标字节位置，y 为当前值字节数；arg 低 4 位为来源（0 pogo，1 BLE），另有 `TINYRT_EDIT_COMMIT`（点了完成）、`TINYRT_EDIT_CANCEL`、`TINYRT_EDIT_FOCUS_LOST`（编辑端断开）。
+- `text_focus(flags, max, hint, hint_len, text, text_len, caret)`：声明或切换焦点。flags 可取 `TINYRT_TEXT_SECRET`（宿主只向编辑端提供已有内容的长度）、`TINYRT_TEXT_MULTILINE`（允许换行），以及一个键盘类型 `TINYRT_TEXT_KIND_TEXT/NUMBER/URL/ASCII`。max 为 1..256 字节，hint 是编辑端的标签（≤ 32 字节），text 是框里已有的内容，caret 为 −1 表示末尾。返回 0 表示有可用的编辑通道，−2 表示暂无可用通道（本地焦点仍有效），−1 表示参数无效。
+- `TINYRT_EV_EDIT`（16）：编辑端每次改动都会触发，最多每秒 20 次，最后的值和完成动作一定送达。x 为光标字节位置，y 为当前值字节数；arg 低 4 位为来源（0 pogo，1 BLE，2 开发固件的 USB 调试桥），另有 `TINYRT_EDIT_COMMIT`（点了完成）、`TINYRT_EDIT_CANCEL`、`TINYRT_EDIT_FOCUS_LOST`（编辑端断开）。
 - `text_value(buf, cap)`：随时读取当前完整值，可多次读取。
 - `text_set(text, len, caret)`：屏幕键盘或清空按钮改了内容时推送给编辑端。
 - `text_blur()`：退出输入态；应用退出时宿主自动执行。
@@ -212,7 +212,17 @@ if (kind == TINYRT_EV_EDIT) {
 }
 ```
 
-电脑联调：在固件仓库根目录运行 `python esp32/tools/dev/ble_input.py --focus`。编辑端协议公开在固件仓库的 `esp32/components/acc_proto/PROTOCOL.md`（「焦点式文本」一节），手机端按它实现即可。桌面预览可用 `edit <flags> <caret> <十六进制值>` 命令模拟编辑端（flags：1 COMMIT、2 CANCEL、4 FOCUS_LOST），runner 会打印应用调用 `text_focus`/`text_set`/`text_blur` 时传入的参数。
+在支持 EEDB 文本命令的开发固件上，可用普通 USB 数据线从电脑填写焦点输入框。在 SDK 根目录运行：
+
+```powershell
+python tools/tinyrt.py text --port COM9
+```
+
+将 `COM9` 换成实际串口。在设备上点选输入框，终端显示字段名称。输入完整内容并按回车，空行会提交空值。每个字段的键入内容都隐藏；提交后可继续点选下一项，按 Ctrl+C 退出。单板连接可省略 `--port`。USB 输入无需蓝牙配对。
+
+自动化程序先在设备上点选目标，再使用 `text --port COM9 --stdin`，从私有标准输入发送一行 UTF-8 并退出。若焦点已经切换，命令报错，调用方需为新字段重新提供输入。此命令处理 Level 9 焦点输入；Level 8 的编号字段继续通过原有表单协议提交。
+
+蓝牙联调在固件仓库根目录运行 `python esp32/tools/dev/ble_input.py --focus`。手机编辑端协议见固件仓库 `esp32/components/acc_proto/PROTOCOL.md` 的「焦点式文本」。桌面预览可用 `edit <flags> <caret> <十六进制值>` 命令模拟编辑端（flags：1 COMMIT、2 CANCEL、4 FOCUS_LOST），runner 会打印应用调用 `text_focus`/`text_set`/`text_blur` 时传入的参数。
 
 ### 本次运行的 Wi-Fi 凭据（Level 7）
 

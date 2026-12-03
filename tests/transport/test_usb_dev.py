@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import io
 import json
 import struct
 import sys
@@ -113,6 +114,76 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
 
 
 class DebugTests(unittest.TestCase):
+    def test_text_focus_wire_layout_and_secret_mask(self):
+        bridge = device.debug.Bridge(None)
+        hint = '名称'.encode()
+        value = '中文'.encode()
+        header = struct.pack('<IBHBH', 0x12345678, 0, 32, len(hint), len(value))
+        with patch.object(bridge, 'call', return_value=header + hint + value) as request:
+            focus = bridge.text_focus()
+            request.assert_called_once_with(0x23)
+            self.assertEqual((focus.token, focus.hint, focus.value), (0x12345678, '名称', value))
+        header = struct.pack('<IBHBH', 9, 1, 64, 0, 17)
+        with patch.object(bridge, 'call', return_value=header):
+            focus = bridge.text_focus()
+            self.assertEqual((focus.value_len, focus.value), (17, b''))
+        for invalid in (b'', header + b'leak', struct.pack('<IBHBH', 0, 0, 32, 0, 0)):
+            with self.subTest(invalid=invalid), patch.object(bridge, 'call', return_value=invalid):
+                with self.assertRaises(ValueError):
+                    bridge.text_focus()
+        with patch.object(bridge, 'call', side_effect=device.debug.EedbError(7, 'focus')):
+            self.assertIsNone(bridge.text_focus())
+
+    def test_text_cli_private_stdin_and_empty_commit(self):
+        for value in ('中文'.encode(), b'', b'x' * 256):
+            stdin = io.TextIOWrapper(io.BytesIO(value + b'\r\n'), encoding='utf-8')
+            bridge = device.debug.Bridge(None)
+            header = struct.pack('<IBHBH', 12, 1, 256, 0, 0)
+            stdout = io.StringIO()
+            with (patch.object(device, 'open_debug', return_value=contextlib.nullcontext(bridge)) as opened,
+                  patch.object(bridge, 'call', side_effect=[header, b'']) as request,
+                  patch.object(sys, 'stdin', stdin), contextlib.redirect_stdout(stdout)):
+                self.assertEqual(device.tinyrt.main(['text', '--port', 'COM8', '--stdin']), 0)
+            opened.assert_called_once_with('COM8')
+            self.assertEqual(request.call_args_list[1].args, (0x24, struct.pack('<IH256s', 12, len(value), value)))
+            self.assertEqual(stdout.getvalue(), '已提交。\n')
+
+    def test_private_input_rejects_invalid_values_and_stale_commits(self):
+        focus = device.debug.TextFocus(9, 1, 8, '密码', 0, b'')
+        for raw in (b'', b'123456789\n', b'\xff\n', b'a\x00b\n'):
+            with (self.subTest(raw=raw),
+                  patch.object(sys, 'stdin', io.TextIOWrapper(io.BytesIO(raw))),
+                  self.assertRaises(ValueError)):
+                device._read_text_value(focus, True)
+        stdin = io.TextIOWrapper(io.BytesIO(b'private\n'))
+        bridge = device.debug.Bridge(None)
+        with (patch.object(sys, 'stdin', stdin),
+              patch.object(device, 'open_debug', return_value=contextlib.nullcontext(bridge)),
+              patch.object(bridge, 'text_focus', return_value=focus),
+              patch.object(bridge, 'text_commit', side_effect=device.debug.EedbError(3, 'commit')) as commit,
+              self.assertRaises(RuntimeError) as error):
+            device.edit_text('COM8', True)
+        commit.assert_called_once_with(9, b'private')
+        self.assertNotIn('private', str(error.exception))
+
+    def test_text_cli_reprompts_on_stale_focus_without_replaying_input(self):
+        bridge = device.debug.Bridge(None)
+        focus1 = device.debug.TextFocus(5, 0, 32, '网络', 0, b'')
+        focus2 = device.debug.TextFocus(6, 1, 64, '密码', 8, b'')
+        output = io.StringIO()
+        with (patch.object(device, 'open_debug', return_value=contextlib.nullcontext(bridge)) as opened,
+              patch.object(sys.stdin, 'isatty', return_value=True),
+              patch.object(bridge, 'text_focus', side_effect=[None, focus1, focus2, focus2, KeyboardInterrupt]),
+              patch.object(bridge, 'text_commit', side_effect=[device.debug.EedbError(3,'commit'), None]) as commit,
+              patch.object(device.getpass, 'getpass', side_effect=['old-value', 'new-value']) as hidden,
+              patch.object(device.time, 'sleep'), contextlib.redirect_stdout(output), contextlib.redirect_stderr(output)):
+            device.edit_text('COM8', False)
+        opened.assert_called_once_with('COM8')
+        self.assertEqual(hidden.call_count, 2)
+        self.assertEqual([call.args for call in commit.call_args_list], [(5, b'old-value'), (6, b'new-value')])
+        self.assertNotIn('old-value', output.getvalue())
+        self.assertNotIn('new-value', output.getvalue())
+
     def test_single_log_line_is_immediate_and_split_magic_is_retained(self):
         reader = device.debug.FrameReader()
         reader.feed(b'I app: final line\nEE')

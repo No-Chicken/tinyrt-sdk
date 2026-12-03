@@ -1,7 +1,10 @@
 """Install and launch S31 packages through the shared USB/BLE client."""
 import contextlib
+import getpass
+import sys
 import time
 import threading
+import warnings
 import json
 import struct
 import codecs
@@ -35,6 +38,88 @@ def open_debug(port):
         yield debug.Bridge(stream)
     finally:
         stream.close()
+
+
+def _read_text_value(focus, from_stdin):
+    if from_stdin:
+        raw = sys.stdin.buffer.readline(debug.TEXT_MAX + 3)
+        if not raw:
+            raise ValueError('标准输入为空；提交空值请发送一个换行符')
+        if raw.endswith(b'\n'):
+            raw = raw[:-1].removesuffix(b'\r')
+        try:
+            raw.decode('utf-8')
+        except UnicodeDecodeError:
+            raise ValueError('标准输入必须是有效的 UTF-8') from None
+    else:
+        # getpass may otherwise fall back to visible input when no secure terminal is available.
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', getpass.GetPassWarning)
+            try:
+                line = getpass.getpass(f'{focus.hint or "输入框"}（输入隐藏，回车提交）：')
+            except getpass.GetPassWarning:
+                raise RuntimeError('当前终端不支持隐藏输入；请使用私有管道和 --stdin') from None
+        try:
+            # The Windows console can return a supplementary character as two UTF-16 code units.
+            if sys.platform == 'win32':
+                line = line.encode('utf-16-le', 'surrogatepass').decode('utf-16-le')
+            raw = line.encode('utf-8')
+        except UnicodeError:
+            raise ValueError('请输入有效的 Unicode 文本') from None
+    if len(raw) > focus.max_bytes:
+        raise ValueError(f'当前输入框最多接受 {focus.max_bytes} 个 UTF-8 字节')
+    if any(byte < 32 or byte == 127 for byte in raw):
+        raise ValueError('请输入一行不含控制字符的文本')
+    return raw
+
+
+def edit_text(port, from_stdin):
+    if from_stdin and sys.stdin.isatty():
+        raise ValueError('--stdin 需要私有 UTF-8 输入管道')
+    if not from_stdin and not sys.stdin.isatty():
+        raise ValueError('使用私有输入管道时请加 --stdin')
+    if not from_stdin:
+        print('请在设备上点选输入框。按 Ctrl+C 退出。', flush=True)
+    last_token = None
+    try:
+        with open_debug(port) as bridge:
+            while True:
+                focus = bridge.text_focus()
+                bridge.reader.log.clear()
+                if focus is None or focus.token == last_token:
+                    if from_stdin:
+                        raise ValueError('请先在设备上点选输入框')
+                    time.sleep(.25)
+                    continue
+                try:
+                    value = _read_text_value(focus, from_stdin)
+                except ValueError as error:
+                    if from_stdin:
+                        raise
+                    print(error, file=sys.stderr)
+                    continue
+                try:
+                    bridge.text_commit(focus.token, value)
+                except debug.EedbError as error:
+                    if error.status != 3:
+                        raise
+                    if from_stdin:
+                        raise RuntimeError('输入框已变更或已提交，请重新选择后输入') from None
+                    print('输入框已变更或已提交，请按新提示重新输入。', file=sys.stderr)
+                else:
+                    print('已提交。', flush=True)
+                    if from_stdin:
+                        return
+                finally:
+                    del value
+                last_token = focus.token
+    except (EOFError, KeyboardInterrupt):
+        if from_stdin:
+            raise
+    except debug.EedbError as error:
+        if error.status == 4:
+            raise RuntimeError('此固件不支持 USB 文本输入，请使用支持该命令的 EEDB 开发固件') from None
+        raise RuntimeError(str(error)) from None
 
 
 def is_debug_badge(port):
