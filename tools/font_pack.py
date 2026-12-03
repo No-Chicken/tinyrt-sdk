@@ -175,7 +175,7 @@ def _align(data):
 
 
 def _plan(manifest, paths, inputs):
-    """[(family, px, source_bytes, requested_points)] in canonical face order."""
+    """Plan faces in canonical order, with the title points and their fallback source."""
     spec = manifest["font"]
     faces = [] if spec.get("charset") == "titles" else _faces(spec)
     automatic = None
@@ -191,9 +191,15 @@ def _plan(manifest, paths, inputs):
             points = set(automatic)
         plan[(family, px)] = (source, points)
     title = _text_points(manifest["title"] + "".join(manifest.get("titles", {}).values()))
-    source, points = plan.get((0, TITLE_PX), (inputs[paths["source"]], set()))
-    plan[(0, TITLE_PX)] = (source, points | title)
-    return [(family, px, source, points) for (family, px), (source, points) in sorted(plan.items())], title
+    title_face = (0, TITLE_PX)
+    source, points = plan.get(title_face, (inputs[paths["source"]], set()))
+    fallback = inputs[paths["title_source"]]
+    if title_face not in plan and spec.get("charset") != "titles":
+        # An implicit hall face uses the menu typeface; body fonts only fill missing title glyphs.
+        source, fallback = fallback, source
+    plan[title_face] = (source, points | title)
+    faces = [(family, px, source, points) for (family, px), (source, points) in sorted(plan.items())]
+    return faces, title, fallback
 
 
 def encode(manifest, paths, inputs):
@@ -216,8 +222,7 @@ def encode(manifest, paths, inputs):
                 raise ValueError("font source is not a supported TTF or OTF file") from error
         return coverage[raw]
 
-    title_source = inputs[paths["title_source"]]
-    faces, title_points = _plan(manifest, paths, inputs)
+    faces, title_points, title_fallback = _plan(manifest, paths, inputs)
     missing = set()
     data = bytearray(HEADER.pack(b"TRFNT001", SCHEMA, 4, HEADER.size, len(faces), HEADER.size, 0, 0))
     data.extend(bytes(FACE.size * len(faces)))
@@ -225,7 +230,7 @@ def encode(manifest, paths, inputs):
         own = supported(source)
         is_title = (family, px) == (0, TITLE_PX)
         if is_title:
-            unavailable = sorted(title_points - own - supported(title_source))
+            unavailable = sorted(title_points - own - supported(title_fallback))
             if unavailable:
                 missing_titles = ", ".join(f"U+{point:04X}" for point in unavailable)
                 raise ValueError(f"title glyphs unavailable: {missing_titles}; supply a font.source covering them")
@@ -236,7 +241,7 @@ def encode(manifest, paths, inputs):
             raise ValueError(f"font face family {family} px {px} requires 1..{GLYPH_LIMIT} supported glyphs")
         try:
             font = ImageFont.truetype(BytesIO(source), px, layout_engine=ImageFont.Layout.BASIC)
-            fallback = (ImageFont.truetype(BytesIO(title_source), px, layout_engine=ImageFont.Layout.BASIC)
+            fallback = (ImageFont.truetype(BytesIO(title_fallback), px, layout_engine=ImageFont.Layout.BASIC)
                         if borrowed else None)
         except OSError as error:
             raise ValueError("cannot rasterize font") from error

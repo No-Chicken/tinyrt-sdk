@@ -9,6 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from unittest.mock import patch
 import package
 import font_pack
+from preview import preview_faces
 
 WASM=b'\0asm\x01\0\0\0\0\x01\0'
 KW=dict(app_id='demo.fixture',title='Fixture',version=1,abi_version=1,permissions=15,
@@ -27,7 +28,7 @@ def meta(wasm):
 class SectionEnvelope(unittest.TestCase):
     def test_custom_font_adds_a_title_face_with_every_translation(self):
         root = Path(__file__).resolve().parents[2] / 'examples' / 'voice_assistant'
-        manifest = dict(title='A', titles={'zh':'线','ko':'성'},
+        manifest = dict(title='A', titles={'zh':'语线','ko':'성'},
                         font={'source':'dialogue.ttf','sizes':[36]})
         paths = font_pack.font_paths(root, manifest['font'], [], lambda base, name: base / name)
         inputs = font_pack.snapshot_inputs(paths)
@@ -36,7 +37,18 @@ class SectionEnvelope(unittest.TestCase):
         self.assertEqual([face['px'] for face in faces], [28, 36])
         count, offset = font_pack.FACE.unpack_from(raw, font_pack.HEADER.size)[4:6]
         self.assertEqual(struct.unpack_from(f'<{count}I', raw, offset),
-                         tuple(sorted(map(ord, 'A线성'))))
+                         tuple(sorted(map(ord, 'A语线성'))))
+        title = preview_faces(raw)[(0, 28)]
+        # Both fonts cover 语. The menu font advances 28 px; dialogue.ttf advances 24.
+        self.assertEqual(title[2][ord('语')][1], 28 * 16)
+        for explicit in ({'charset':'titles'}, {'sizes':[28]},
+                         {'faces':[{'px':28, 'source':'dialogue.ttf', 'chars':'语'}]}):
+            with self.subTest(explicit=explicit):
+                custom = dict(manifest, font={'source':'dialogue.ttf', **explicit})
+                files = font_pack.font_paths(root, custom['font'], [], lambda base, name: base / name)
+                raw_custom, _ = font_pack.encode(custom, files, font_pack.snapshot_inputs(files))
+                glyph = preview_faces(raw_custom)[(0, 28)][2][ord('语')]
+                self.assertEqual(glyph[1], 24 * 16)
         manifest['titles']['zh'] = '\U0001f9d1'
         with self.assertRaisesRegex(ValueError, 'U\\+1F9D1'):
             font_pack.encode(manifest, paths, inputs)
