@@ -120,7 +120,14 @@ def inspect_package(raw):
     if info['min_api_level'] >= 5:
         metadata['min_api_level'] = info['min_api_level']
     if 'font' in info:
-        metadata['font'] = info['font']
+        font = info['font']
+        if font['schema'] == 1:
+            # Preserve the release.json representation used by schema 1 packages.
+            metadata['font'] = dict(size=font['size'], sha256=font['sha256'],
+                                    faces=[{k: face[k] for k in ('px', 'glyph_count', 'bitmap_bytes')}
+                                           for face in font['faces']])
+        else:
+            metadata['font'] = font
     if 'titles' in info:
         metadata['titles'] = info['titles']
     aot = info['aot']

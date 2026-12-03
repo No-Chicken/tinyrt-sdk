@@ -142,6 +142,17 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(manifest['package']['permissions'], 7179)
         self.assertEqual(manifest['package']['min_api_level'], 8)
 
+    def test_release_preserves_level_eleven_font_faces(self):
+        keys = [(0, 12), (0, 32), (0, 64), (15, 96)]
+        self.manifest['font'] = dict(faces=[dict(family=f, px=p, chars='A') for f, p in keys])
+        self.write_json('app.json', self.manifest)
+        archive = Path(self.run_release()['zip'])
+        package_meta = self.release.validate_bundle(archive.read_bytes())['package']
+        self.assertEqual(package_meta['min_api_level'], 11)
+        self.assertEqual(package_meta['font']['schema'], 2)
+        self.assertEqual([(f['family'], f['px']) for f in package_meta['font']['faces']],
+                         sorted([*keys, (0, 28)]))
+
     def test_required_negative_inputs_fail_before_build(self):
         cases = [('missing changelog', 'CHANGELOG.md'), ('unknown field', 'unknown'),
                  ('late screenshot', 'late'), ('wrong device size', 'device'),

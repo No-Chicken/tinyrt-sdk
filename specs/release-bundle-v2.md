@@ -58,8 +58,11 @@ no microphone imports. The package header and release manifest must agree.
 For a package requiring Level 5 or newer, `package.min_api_level` records the
 level in the header. A package with a font section also records
 `package.font` with the section size, SHA-256, and each face's pixel size,
-glyph count, and bitmap bytes. Validation derives these fields from the
-package. Pack the app-supplied font license in `LICENSES.md`. For a package
+glyph count, and bitmap bytes. Schema 2 sections also record `package.font.schema`
+as 2 and each face's `family` (0–15). They support up to 16 faces at 12–96 px.
+Schema 1 sections use the original manifest representation with up to four
+faces at 18, 24, 36 or 48 px. Validation derives these fields from the package.
+Pack the app-supplied font license in `LICENSES.md`. For a package
 with localized app hall names, `package.titles` records the nonempty zh,
 ja and ko fields from the section. The base title remains in the header.
 
