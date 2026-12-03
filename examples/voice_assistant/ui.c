@@ -116,9 +116,11 @@ static void wifi(const assistant_view_t *v,const ui_input_t *a)
     if(v->phase!=ASSISTANT_WIFI)back_arrow();
     title("连接 Wi-Fi");
     field(FIELD1,a->field==1,"网络名称",a->ssid,a->ssid_len,false);
-    field(FIELD2,a->field==2,"密码",a->password,a->password_len,true);
-    if(a->editor_missing||a->invalid_wifi)
-        g_text(83,HINT_Y,300,32,a->invalid_wifi?"请检查名称和密码":"请先在手机上完成配对",24,1,GOLD);
+    field(FIELD2,a->field==2,a->saved_password?"已保存的密码":"密码",a->password,a->password_len,true);
+    /* Input problems first, then why the last attempt did not connect. */
+    const char *hint=a->invalid_wifi?"请检查名称和密码":a->editor_missing?"请先在手机上完成配对":
+                     v->phase==ASSISTANT_WIFI&&v->error[0]?v->error:0;
+    if(hint)g_text(83,HINT_Y,300,32,hint,24,1,GOLD);
     button(138,CONNECT_Y,190,"连接",ACCENT,BG);
 }
 static void activation(const assistant_view_t *v)
@@ -151,7 +153,10 @@ int32_t ui_render(const assistant_view_t *v,const ui_input_t *a,uint32_t age,boo
     if(face){
         face_state_t s=face_for(v->phase);
         if(!face_changed(s,age)&&!dirty)return draw_skip();
-        g_begin(BG);face_draw(s,age);return g_end();
+        g_begin(BG);face_draw(s,age);
+        /* The fault face names the cause; it retries by itself or on a tap. */
+        if(s==FACE_FAULT&&v->error[0])g_text(53,356,360,34,v->error,24,1,MUTED);
+        return g_end();
     }
     if(!dirty)return draw_skip();
     g_begin_text(BG);

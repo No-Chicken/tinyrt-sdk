@@ -40,6 +40,8 @@ static void store_edit(void)
         if(input.field==1)input.ssid_len=(unsigned)n;
         else input.password_len=(unsigned)n;
     }
+    /* The placeholder promises the saved password only for the saved network. */
+    input.saved_password=!input.password_len&&assistant_wifi_saved(input.ssid,input.ssid_len);
 }
 static void end_focus(void)
 {
@@ -68,12 +70,28 @@ static void set_hold(bool touch,bool down)
     if(before!=(touch_hold||key_hold))assistant_hold(touch_hold||key_hold);
     dirty=true;
 }
-static void show(screen_t s){end_focus();input.screen=s;dirty=true;}
+static void show(screen_t s)
+{
+    end_focus();
+    if(input.screen==SHOW_WIFI&&s!=SHOW_WIFI)clear_secret();
+    input.screen=s;dirty=true;
+}
+/* Wi-Fi page starts from the network tried last, so a typo needs only a fix. */
+static void open_wifi(void)
+{
+    end_focus();clear_secret();
+    uint32_t password_len=0;
+    input.ssid_len=assistant_wifi_prefill(input.ssid,input.password,&password_len);
+    input.password_len=password_len;input.invalid_wifi=false;
+    input.saved_password=!password_len&&assistant_wifi_saved(input.ssid,input.ssid_len);
+    input.screen=SHOW_WIFI;dirty=true;
+}
 static void back(void)
 {
     const assistant_view_t *v=assistant_view();
     if(!ui_can_go_back(v,&input))return;
     if(input.screen==SHOW_RESET)show(SHOW_SETTINGS);
+    else if(v->phase==ASSISTANT_WIFI)open_wifi();
     else show(SHOW_ASSISTANT);
 }
 static void tap(int x,int y)
@@ -84,7 +102,7 @@ static void tap(int x,int y)
     if(input.screen==SHOW_ASSISTANT){
         if(v->phase==ASSISTANT_RETRY)assistant_retry();
     }else if(input.screen==SHOW_SETTINGS){
-        if(hit==HIT_ROW1)show(SHOW_WIFI);
+        if(hit==HIT_ROW1)open_wifi();
         else if(hit==HIT_ROW2){assistant_retry();show(SHOW_ASSISTANT);}
         else if(hit==HIT_ROW3)show(SHOW_RESET);
     }else if(input.screen==SHOW_RESET){
@@ -148,6 +166,7 @@ static void edit_event(int32_t arg)
         for(unsigned i=0;i<=initial_length;i++)value[i]=initial_edit[i];
         if(input.field==1)input.ssid_len=initial_length;
         else input.password_len=initial_length;
+        input.saved_password=!input.password_len&&assistant_wifi_saved(input.ssid,input.ssid_len);
         text_blur();input.field=0;input.editor_missing=false;clear_initial_edit();
     }else if(arg&(TINYRT_EDIT_COMMIT|TINYRT_EDIT_FOCUS_LOST))end_focus();
     else store_edit();
@@ -176,7 +195,7 @@ int32_t tinyrt_event(int32_t kind,int32_t x,int32_t y,int32_t arg)
     if(v->phase!=seen_phase){
         phase_at=now_ms();seen_phase=v->phase;dirty=true;
         if(v->phase!=ASSISTANT_LISTENING&&(key_hold||touch_hold)){key_hold=touch_hold=false;}
-        if(v->phase==ASSISTANT_WIFI&&input.screen==SHOW_ASSISTANT)input.screen=SHOW_WIFI;
+        if(v->phase==ASSISTANT_WIFI&&input.screen==SHOW_ASSISTANT)open_wifi();
     }
     if(v->revision!=seen_revision){seen_revision=v->revision;dirty=true;}
     return 0;

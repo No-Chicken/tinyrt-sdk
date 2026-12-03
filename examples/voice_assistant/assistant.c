@@ -11,7 +11,14 @@
 
 typedef enum { WIFI, BEGIN, OTA_REPLY, ACT_DELAY, ACT_REPLY, SOCKET_WAIT, HELLO_WAIT, ONLINE, BACKOFF, CLOSING, STOPPED } state_t;
 typedef enum { RECONNECT, REBIND, CHANGE_WIFI } change_t;
-typedef struct { char magic[4],uuid[37],url[2049],token[1701]; } binding_t;
+/* Private app storage. The Wi-Fi fields were appended in v4: a v1-v3 record
+ * ends at ssid_len and still loads, with no saved network. */
+typedef struct {
+    char magic[4],uuid[37],url[2049],token[1701];
+    uint8_t ssid_len,password_len;
+    char ssid[32],password[64];
+} binding_t;
+#define IDENTITY_SIZE __builtin_offsetof(binding_t,ssid_len)
 static binding_t binding;
 static assistant_view_t view;
 static state_t state;
@@ -26,6 +33,11 @@ static change_t pending_change;
 static bool goodbye_queued;
 static uint32_t next_ssid_len,next_password_len;
 static char next_ssid[32],next_password[64];
+/* A network entered this run is saved only after the device joins it. */
+enum { WIFI_JOIN_MS=25000 };
+static uint32_t trial_ssid_len,trial_password_len,wifi_since,change_until;
+static char trial_ssid[32],trial_password[64];
+static bool trial,wifi_seen;
 static const char digits[]="0123456789abcdef";
 
 static bool due(uint32_t now,uint32_t until){return (int32_t)(now-until)>=0;}
@@ -58,8 +70,19 @@ static bool uuid_ok(const char *s){
     }
     return !s[36]&&s[14]=='4'&&(s[19]=='8'||s[19]=='9'||s[19]=='a'||s[19]=='b');
 }
+static bool credentials_ok(const char *ssid,uint32_t ssid_len,const char *password,uint32_t password_len){
+    if(!ssid||!ssid_len||ssid_len>32||password_len>64||
+       (password_len&&(!password||password_len<8)))return false;
+    for(uint32_t i=0;i<ssid_len;i++)if(!ssid[i])return false;
+    for(uint32_t i=0;i<password_len;i++){
+        char c=password[i];
+        if(!c||(password_len==64&&!(c>='0'&&c<='9')&&!(c>='a'&&c<='f')&&!(c>='A'&&c<='F')))return false;
+    }
+    return true;
+}
+/* A new identity keeps the saved network. */
 static void make_identity(void){
-    clear(&binding,sizeof(binding));copy(binding.magic,sizeof(binding.magic),"XZ1");
+    clear(&binding,IDENTITY_SIZE);copy(binding.magic,sizeof(binding.magic),"XZ1");
     uint8_t bytes[16];
     for(unsigned i=0;i<16;i+=4){
         uint32_t word=random_u32();
@@ -100,13 +123,14 @@ static void disconnect(void){
     if(activation_screen==PROMPT_LIT)activation_screen=PROMPT_RELEASED;
 }
 static void failure(uint32_t now,const char *reason){
+    if(wifi_seen&&wifi_status()==1)reason="Wi-Fi 已断开，正在重连";
     if(state==SOCKET_WAIT||state==HELLO_WAIT)fetch_configuration=true;
     disconnect();field(view.error,sizeof(view.error),reason);phase(ASSISTANT_RETRY);
     state=BACKOFF;deadline=now+backoff;
     if(backoff<32000)backoff*=2;
 }
 static void begin(void){
-    if(wifi_status()<=0){state=WIFI;phase(ASSISTANT_WIFI);return;}
+    if(wifi_status()<=0){state=WIFI;phase(ASSISTANT_WIFI);field(view.error,sizeof(view.error),"");return;}
     state=BEGIN;phase(ASSISTANT_CONNECTING);
 }
 static void common_headers(writer_t *w){
@@ -205,7 +229,7 @@ static void poll_http(uint32_t now){
     if(state==ACT_REPLY){
         if(status==202){close_http();activation_wait(now);return;}
         if(status==200){release_activation_screen();close_http();fetch_configuration=true;phase(ASSISTANT_CONNECTING);post(false,now);return;}
-        failure(now,"激活请求失败，稍后重新获取激活码");return;
+        failure(now,"激活失败，稍后重新获取激活码");return;
     }
     if(status!=200){failure(now,"激活服务暂时不可用");return;}
     for(unsigned work=0;work<4;work++){
@@ -330,10 +354,15 @@ void assistant_init(void){
     clear(&view,sizeof(view));view.revision=1;
     backoff=1000;http_handle=ws_handle=0;fetch_configuration=false;persist_failed=false;activation_screen=PROMPT_NEW;
     net_timeout(90000,15000);
+    clear(&binding,sizeof(binding));
     int32_t n=blob_read(&binding,sizeof(binding));
-    bool known=n==(int32_t)sizeof(binding)&&binding.magic[0]=='X'&&binding.magic[1]=='Z'&&
-        binding.magic[2]=='1'&&!binding.magic[3]&&uuid_ok(binding.uuid);
-    if(!known){make_identity();save();}
+    bool known=(n==(int32_t)sizeof(binding)||n==(int32_t)IDENTITY_SIZE)&&binding.magic[0]=='X'&&
+        binding.magic[1]=='Z'&&binding.magic[2]=='1'&&!binding.magic[3]&&uuid_ok(binding.uuid);
+    if(!known){clear(&binding,sizeof(binding));make_identity();save();}
+    /* Host credentials last for one run only; restore the saved network. */
+    trial=wifi_seen=false;wifi_since=now_ms();
+    if(binding.ssid_len&&credentials_ok(binding.ssid,binding.ssid_len,binding.password,binding.password_len))
+        wifi_configure(binding.ssid,binding.ssid_len,binding.password,binding.password_len);
     if(!printable(binding.url,sizeof(binding.url),false)||!secure_url(binding.url)||
        !printable(binding.token,sizeof(binding.token),true))fetch_configuration=true;
     field(view.emotion,sizeof(view.emotion),"neutral");begin();
@@ -343,11 +372,45 @@ static void forget_wifi_input(void){
     for(unsigned i=0;i<sizeof(next_password);i++)secret[i]=0;
     clear(next_ssid,sizeof(next_ssid));next_password_len=next_ssid_len=0;
 }
+static void forget_trial(void){
+    volatile char *secret=trial_password;
+    for(unsigned i=0;i<sizeof(trial_password);i++)secret[i]=0;
+    clear(trial_ssid,sizeof(trial_ssid));trial_ssid_len=trial_password_len=0;trial=false;
+}
+/* Called while the join is unconfirmed; the first online status saves a new network. */
+static void watch_wifi(uint32_t now){
+    if(wifi_seen)return;
+    if(wifi_status()==2){
+        wifi_seen=true;
+        if(trial){
+            clear(binding.ssid,sizeof(binding.ssid));clear(binding.password,sizeof(binding.password));
+            for(uint32_t i=0;i<trial_ssid_len;i++)binding.ssid[i]=trial_ssid[i];
+            for(uint32_t i=0;i<trial_password_len;i++)binding.password[i]=trial_password[i];
+            binding.ssid_len=(uint8_t)trial_ssid_len;binding.password_len=(uint8_t)trial_password_len;
+            forget_trial();save();
+        }
+        return;
+    }
+    if(!due(now,wifi_since+WIFI_JOIN_MS))return;
+    /* Never joined: stop the radio and ask again. A saved network stays saved. */
+    disconnect();wifi_configure(0,0,0,0);
+    state=WIFI;phase(ASSISTANT_WIFI);field(view.error,sizeof(view.error),"连不上，请检查网络和密码");
+}
 static int32_t finish_change(void){
     disconnect();activation_screen=PROMPT_NEW;backoff=1000;field(view.error,sizeof(view.error),"");
     int32_t rc=0;
-    if(pending_change==CHANGE_WIFI)
+    if(pending_change==CHANGE_WIFI){
         rc=wifi_configure(next_ssid,next_ssid_len,next_password,next_password_len);
+        /* The host frees closed sockets in the background; retry briefly while busy. */
+        if(rc==-2&&!due(now_ms(),change_until)){state=CLOSING;deadline=now_ms();return 0;}
+        if(!rc){
+            forget_trial();
+            for(uint32_t i=0;i<next_ssid_len;i++)trial_ssid[i]=next_ssid[i];
+            for(uint32_t i=0;i<next_password_len;i++)trial_password[i]=next_password[i];
+            trial_ssid_len=next_ssid_len;trial_password_len=next_password_len;trial=true;
+            wifi_seen=false;wifi_since=now_ms();
+        }
+    }else if(!wifi_seen)wifi_since=now_ms();
     forget_wifi_input();
     if(rc){state=WIFI;phase(ASSISTANT_WIFI);field(view.error,sizeof(view.error),"无法配置 Wi-Fi");return rc;}
     begin();return 0;
@@ -357,7 +420,7 @@ static void try_goodbye(void){
     goodbye_queued=w.ok&&ws_send(ws_handle,TINYRT_WS_TEXT,outbound,w.len)==0;
 }
 static int32_t change(change_t action){
-    pending_change=action;
+    pending_change=action;change_until=now_ms()+3000;
     if(state==CLOSING)return 0;
     if(state!=ONLINE||ws_handle<=0)return finish_change();
     voice_close();recording=start_pending=releasing=speaking=false;tx_size=0;
@@ -371,13 +434,9 @@ void assistant_reset(void){
     field(view.emotion,sizeof(view.emotion),"neutral");change(REBIND);
 }
 int32_t assistant_configure(const char *ssid,uint32_t ssid_len,const char *password,uint32_t password_len){
-    if(!ssid||!ssid_len||ssid_len>32||password_len>64||
-       (password_len&&(!password||password_len<8)))return -1;
-    for(uint32_t i=0;i<ssid_len;i++)if(!ssid[i])return -1;
-    for(uint32_t i=0;i<password_len;i++){
-        char c=password[i];
-        if(!c||(password_len==64&&!(c>='0'&&c<='9')&&!(c>='a'&&c<='f')&&!(c>='A'&&c<='F')))return -1;
-    }
+    /* An empty password for the saved network keeps the saved password. */
+    if(!password_len&&assistant_wifi_saved(ssid,ssid_len)){password=binding.password;password_len=binding.password_len;}
+    if(!credentials_ok(ssid,ssid_len,password,password_len))return -1;
     forget_wifi_input();
     for(uint32_t i=0;i<ssid_len;i++)next_ssid[i]=ssid[i];
     for(uint32_t i=0;i<password_len;i++)next_password[i]=password[i];
@@ -398,6 +457,8 @@ void assistant_hold(bool pressed){
 }
 void assistant_tick(uint32_t now){
     if(activation_screen==PROMPT_LIT&&due(now,activation_screen_until))release_activation_screen();
+    if(state==WIFI||state==STOPPED)return;
+    watch_wifi(now);
     switch(state){
         case WIFI: case STOPPED:return;
         case BEGIN:
@@ -431,5 +492,22 @@ void assistant_tick(uint32_t now){
     }
 }
 void assistant_stop(void){
-    forget_wifi_input();disconnect();clear(binding.token,sizeof(binding.token));clear(wire,sizeof(wire));state=STOPPED;
+    forget_wifi_input();forget_trial();disconnect();clear(binding.token,sizeof(binding.token));
+    clear(binding.password,sizeof(binding.password));clear(wire,sizeof(wire));state=STOPPED;
+}
+/* The saved password is never sent back to the editor; only a password typed
+ * this run is kept, so a failed join can be fixed without retyping. */
+bool assistant_wifi_saved(const char *ssid,uint32_t ssid_len){
+    if(!binding.password_len||ssid_len!=binding.ssid_len)return false;
+    for(uint32_t i=0;i<ssid_len;i++)if(ssid[i]!=binding.ssid[i])return false;
+    return true;
+}
+uint32_t assistant_wifi_prefill(char ssid[33],char password[65],uint32_t *password_len){
+    const char *n=trial?trial_ssid:binding.ssid,*p=trial_password;
+    uint32_t nl=trial?trial_ssid_len:binding.ssid_len,pl=trial?trial_password_len:0;
+    if(nl>32||pl>64)nl=pl=0;
+    for(uint32_t i=0;i<nl;i++)ssid[i]=n[i];
+    for(uint32_t i=0;i<pl;i++)password[i]=p[i];
+    ssid[nl]=0;password[pl]=0;*password_len=pl;
+    return nl;
 }

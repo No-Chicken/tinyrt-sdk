@@ -11,7 +11,7 @@ typedef enum { HIT_NONE, HIT_BACK, HIT_ROW1, HIT_ROW2, HIT_ROW3, HIT_FIELD1, HIT
 typedef struct {
     screen_t screen;
     int field;
-    bool editor_missing, invalid_wifi;
+    bool editor_missing, invalid_wifi, saved_password;
     char ssid[33], password[65];
     unsigned ssid_len, password_len;
 } ui_input_t;

@@ -27,5 +27,9 @@ int32_t assistant_configure(const char *ssid,uint32_t ssid_len,const char *passw
 void assistant_retry(void);
 void assistant_reset(void);
 void assistant_stop(void);
+/* Whether this SSID is saved with a password that an empty field keeps. */
+bool assistant_wifi_saved(const char *ssid,uint32_t ssid_len);
+/* Last network tried this run (with its password), else the saved SSID only. Returns the SSID length. */
+uint32_t assistant_wifi_prefill(char ssid[33],char password[65],uint32_t *password_len);
 
 #endif
