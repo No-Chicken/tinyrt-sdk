@@ -62,7 +62,8 @@ def policies(abi):
             return f"Level 1–3: {old[field]}, Level {new_levels}: {new[field]}"
         add("draw_clear", "render", "RGB24, 命令数/帧 / commands per frame — " + levels("commands"))
         add("draw_text", "render", "UTF-8 字节上限 / max bytes — " + levels("text_bytes"))
-        add("draw_text_box", "render", f"font_px ∈ {g['text_box_font_px']}, align 0–2, UTF-8 字节上限 / max bytes — " + levels("text_bytes"))
+        fonts = abi["level_11"]
+        add("draw_text_box", "render", f"font_px ∈ {g['text_box_font_px']}（Level 11: TR_FONT(0–{fonts['font_family_max']}, {fonts['font_px_min']}–{fonts['font_px_max']})）, align 0–2, UTF-8 字节上限 / max bytes — " + levels("text_bytes"))
         add("draw_rgb565 draw_rgb565_scaled", "render", f"RGB565 LE, ≤ {image['max_width']} × {image['max_height']} 源像素 / source pixels, 图/帧 / images per frame — " + levels("images") + ", 总字节/帧 / bytes per frame — " + levels("pixel_bytes_total"))
         slots = "槽数 / slots (key starts at 0) — " + levels("kv_keys")
         add("kv_set", ANY, slots + ", i32")

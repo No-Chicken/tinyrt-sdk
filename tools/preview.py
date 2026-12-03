@@ -81,14 +81,14 @@ def preview_faces(raw):
     from struct import unpack_from
     faces = {}
     for index in range(font_pack.HEADER.unpack_from(raw)[4]):
-        px, height, baseline, _, count, unicode, glyph, *_ = font_pack.FACE.unpack_from(
+        px, height, baseline, family, count, unicode, glyph, *_ = font_pack.FACE.unpack_from(
             raw, font_pack.HEADER.size + index * font_pack.FACE.size)
         glyphs = {
             unpack_from("<I", raw, unicode + 4 * i)[0]:
             font_pack.GLYPH.unpack_from(raw, glyph + font_pack.GLYPH.size * i)
             for i in range(count)
         }
-        faces[px] = (height, baseline, glyphs)
+        faces[(family, px)] = (height, baseline, glyphs)
     return faces
 
 
@@ -122,9 +122,11 @@ def render_level5_text(canvas, command, color, system, bundled, faces):
     x, y, w, h = (command[key] for key in ("x", "y", "w", "h"))
     boxed = command["kind"] == 6
     flags = command["align"] if boxed else 0
-    px = command["font_px"] if boxed else 24
-    if faces:
-        height, descent, glyphs = faces[min(faces, key=lambda candidate: (abs(candidate - px), candidate))]
+    font = command["font_px"] if boxed else 24
+    key = ((font >> 8) & 0xff, font & 0xff)
+    # Like the device: an exact packaged (family, px) face, otherwise system glyphs.
+    if faces and key in faces:
+        height, descent, glyphs = faces[key]
     else:
         ascent, descent = system.getmetrics()
         height, glyphs = ascent + descent, {}
@@ -197,7 +199,7 @@ def raster(frame, bundled=None, faces=None):
         elif kind==5:
             r=c['radius'];draw.arc((x-r,y-r,x+r,y+r),c['start_angle'],c['end_angle'],fill=rgb,width=c['thickness'])
         elif kind in (3,6):
-            px=c['font_px'] if kind==6 else 24
+            px=(c['font_px'] if kind==6 else 24)&0xff
             fonts=[Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/seguiemj.ttf',Path('DejaVuSans.ttf')]
             font=None
             for candidate in fonts:

@@ -177,7 +177,7 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 | `budget` | 解释器每回调的指令预算。Level 1–3 为 1..100000，Level 4–5 为 1..125000。S31 AOT 使用时间守卫。 |
 | `sources` | 1..64 个不重复的本地 `.c` 相对路径 |
 | `assets` | 可选：资源文件的相对路径、按顺序转换的 PNG/WAV 列表，或 null |
-| `font` | 可选。用应用目录内的 TTF/OTF 生成自带字库。 |
+| `font` | 可选。用应用目录内的 TTF/OTF 生成自带字库，可声明任意字号和多套字体，使用后最低 Level 为 11。 |
 | `defines` | 可选：最多 32 个 C 标识符到整数的映射，值为 -2147483648..4294967295 |
 
 当前只支持section包格式1；应用`version`整数与平台版本独立。
@@ -346,20 +346,35 @@ if (n == 0 || n == -1) http_close(h);
 
 应用大厅名称可用 `"titles": {"zh": "水流模拟器"}` 提供翻译。当前系统语言无对应译文时显示 `title`。每个译文最多 63 个 UTF-8 字节，至少一项非空。该字段不改变应用 ID。
 
+### 自带字体（Level 11）
+
+应用需要的字形全部随包分发，存放在应用分区，不占固件空间。加字号、加字体或改文案只需重新打包，不需要更新固件或 SDK。
+
 ```json
 "font": {
   "source": "fonts/NotoSansSC-Medium.ttf",
+  "license": "fonts/OFL.txt",
   "sizes": [24],
-  "chars_file": "chars.txt",
-  "license": "fonts/OFL.txt"
+  "faces": [
+    {"px": 48, "chars": "0123456789:"},
+    {"px": 16, "family": 1, "source": "fonts/pixel.ttf", "license": "fonts/pixel-OFL.txt", "chars_file": "hud.txt"}
+  ]
 }
 ```
 
-`source` 是应用目录内固定版本的 TTF/OTF。选择许可允许随应用分发的字体，并保留许可原文。收字范围包含源码中的非 ASCII 字符串字面量、`i18n/strings.csv`、可选的 UTF-8 `chars_file` 和可打印 ASCII。动态文本所需的字在 `chars_file` 补齐。`sizes` 可选 18、24、36、48 中的一个或多个。字库总长上限 512 KiB，建议优先按应用实际文字为单个字号生成。SDK 会报告每个字号的字形数量、位图大小和源字体中缺失的字符。发布时 `license` 为必填，SDK 将许可附入 `LICENSES.md`。
+每个字号是一组 `(family, px)`，各自只存自己的字：
 
-应用大厅在固件 0.4.20 起可用包内 24 px 字形显示应用名称。声明 `font` 的应用会自动从 `title` 和 `titles` 收字并生成该字号，优先采用应用的 TTF/OTF。只需要大厅标题时，可用 `"font": {"charset": "titles"}`。SDK 随附一份离线 Noto Sans CJK KR Medium 子集，覆盖可打印 ASCII 与五个示例标题。用 `"font": {"sizes": [24]}` 可从这份共享源自动收集界面文字。开发者可在 `charset: "titles"` 模式一并指定应用目录内的 `source` 和 `license`，支持自定义字体及任意新名称。标题字形缺失会中止打包并列出 Unicode 码点。未声明 `font` 的应用沿用系统标题字体。
+- `sizes`：默认字体（family 0）的字号列表，12–96，按自动规则收字：源码中的非 ASCII 字符串字面量、`i18n/strings.csv`、可选的 `chars_file` 和可打印 ASCII。
+- `faces`：逐个声明字号。写了 `chars` 或 `chars_file` 的字号只存这些字；都不写时按自动规则收字。`family` 为 0–15，非 0 字体可用自己的 `source` 和 `license`。
+- 最多 16 个字号（含标题字号），总长不超过 512 KiB。大字号建议用 `chars` 限定实际用到的字。
 
-应用可在 `i18n/strings.csv` 提供 `key,en,zh,ja,ko` 五列。构建时生成 `tinyrt_strings.h`，在源码包含后用 `tr(STR_HELLO)` 读取 `hello` 的当前系统语言文案，缺少的翻译回退到英语。应用也可以直接读取 `tinyrt_sys_info_v5_t`。字库和翻译表会自动提高包级别到 Level 5。
+绘制时用 `TR_FONT(family, px)` 选择字号，例如 `draw_text_box(..., TR_FONT(1, 16), ...)`；直接写 18/24/36/48 等同默认字体。包里没有该字号时，宿主用最接近的系统字号绘制。打包结果会列出每个字号的字形数量、位图大小和源字体缺失的字符。发布时 `license` 必填，SDK 将所有字体许可附入 `LICENSES.md`。
+
+应用大厅和安装确认页用包内默认字体的 28 px 字号显示应用名称，与「添加应用」同字号、同基线。声明 `font` 的应用打包时会自动从 `title` 和 `titles` 收字生成这个字号，不需要额外配置。只需要大厅标题时，可用 `"font": {"charset": "titles"}`。应用字体缺少标题字形时，SDK 改用随附的离线 Noto Sans CJK KR Medium 子集（覆盖可打印 ASCII 与示例标题）；两者都没有时中止打包并列出 Unicode 码点，此时请提供覆盖标题的 `source`。未声明 `font` 的应用只显示默认英文名称。
+
+声明 `font` 的包最低为 Level 11，需要固件 0.4.22 及以上。
+
+应用可在 `i18n/strings.csv` 提供 `key,en,zh,ja,ko` 五列。构建时生成 `tinyrt_strings.h`，在源码包含后用 `tr(STR_HELLO)` 读取 `hello` 的当前系统语言文案，缺少的翻译回退到英语。应用也可以直接读取 `tinyrt_sys_info_v5_t`。翻译表会自动提高包级别到 Level 5，字库提高到 Level 11。
 
 Level 5 可在文本框的对齐字段加入 `TINYRT_TEXT_WRAP`，并用 `text_measure` 取得宽、高和行数。仅使用换行时在 `app.json` 显式声明 `"min_api_level": 5`。Level 5 也支持 8 KiB 单块存档，具体返回值见 [API 参考](docs/api.md)。
 

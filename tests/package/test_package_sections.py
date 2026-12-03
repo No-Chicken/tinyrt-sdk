@@ -33,7 +33,7 @@ class SectionEnvelope(unittest.TestCase):
         inputs = font_pack.snapshot_inputs(paths)
         raw, _ = font_pack.encode(manifest, paths, inputs)
         faces = font_pack.decode(raw)['faces']
-        self.assertEqual([face['px'] for face in faces], [24, 36])
+        self.assertEqual([face['px'] for face in faces], [28, 36])
         count, offset = font_pack.FACE.unpack_from(raw, font_pack.HEADER.size)[4:6]
         self.assertEqual(struct.unpack_from(f'<{count}I', raw, offset),
                          tuple(sorted(map(ord, 'A线성'))))

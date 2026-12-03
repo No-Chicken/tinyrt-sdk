@@ -13,7 +13,7 @@
     "短按 KEY1 返回应用大厅；支持新固件边缘侧滑返回"
   ],
   "publisher_display": "Magie 示例",
-  "release_notes": "水面主题名和大厅标题使用随包的 24 px 字形。",
+  "release_notes": "水面主题名使用随包的 24 px 字形，大厅标题使用 28 px 字形。",
   "full_bleed": true,
   "rights": {
     "status": "unverified",

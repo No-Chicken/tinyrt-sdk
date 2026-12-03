@@ -47,7 +47,7 @@ class SDKTests(unittest.TestCase):
         self.cli('new',project,'--template','wifi_input','--title','我的网络')
         app=self.sdk.load_manifest(project)
         self.assertEqual((app['app_id'],app['title'],app['min_api_level'],app['permissions']),
-                         ('network-demo','我的网络',8,7179))
+                         ('network-demo','我的网络',11,7179))
         self.assertTrue((project/app['font']['source']).is_file())
         self.assertIn('SIL OPEN FONT LICENSE',(project/app['font']['license']).read_text(encoding='utf-8'))
         self.assertFalse(any((project/name).exists() for name in ('build','release','zig-cache')))

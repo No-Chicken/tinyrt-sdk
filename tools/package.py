@@ -90,15 +90,18 @@ def wasm_imports(raw, permissions, abi=None):
     return sorted(set(names))
 
 
-def required_api_level(wasm, permissions, declared=1, *, has_font=False, has_titles=False):
+def required_api_level(wasm, permissions, declared=1, *, has_font=False, has_titles=False, font_schema=2):
     if type(declared) is not int or not 1 <= declared <= 0xffffffff:
         raise ValueError('min_api_level must be a positive uint32')
     contract = abi_contract()
     if declared > contract['api_level']:
         raise ValueError(f"min_api_level {declared} exceeds the highest published API level {contract['api_level']}")
-    required = max(declared, 5) if has_font or has_titles else declared
+    required = max(declared, 5) if has_titles else declared
+    if has_font:
+        # Schema 2 fonts (per-face code points, any size, families) need Level 11.
+        required = max(required, 11 if font_schema == 2 else 5)
     if required > contract['api_level']:
-        raise ValueError('font and localized title sections require a Level 5 SDK contract')
+        raise ValueError('font sections require a Level 11 SDK contract; localized titles require Level 5')
     known = 0
     for capability in contract['permissions'].values():
         bit = capability['value']
@@ -315,7 +318,8 @@ def validate_envelope(data):
             raise ValueError('AOT source identity mismatch')
     font = font_pack.decode(sections[font_pack.SECTION_KIND]) if font_pack.SECTION_KIND in sections else None
     titles = decode_titles(sections[TITLE_SECTION_KIND]) if TITLE_SECTION_KIND in sections else None
-    if level < required_api_level(wasm, permissions, has_font=font is not None, has_titles=titles is not None):
+    if level < required_api_level(wasm, permissions, has_font=font is not None, has_titles=titles is not None,
+                                  font_schema=font['schema'] if font else 2):
         raise ValueError('package declares a lower API level than its capabilities require')
     cover=decode_cover(sections[4]) if 4 in sections else None
     info = dict(validation_level='envelope',wasm_validation='not_performed',aot_validation='not_performed',

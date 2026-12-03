@@ -16,7 +16,7 @@
     "短按 KEY1 返回应用大厅；支持边缘侧滑返回"
   ],
   "publisher_display": "Magie 示例",
-  "release_notes": "游戏内标题、关卡、暂停、操作提示及结算文字内置 18/24/36/48 px 字形，大厅标题使用 24 px 字形。",
+  "release_notes": "游戏内标题、关卡、暂停、操作提示及结算文字内置 18/24/36/48 px 字形，大厅标题使用 28 px 字形。",
   "full_bleed": true,
   "rights": {
     "status": "unverified",

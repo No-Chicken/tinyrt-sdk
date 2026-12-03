@@ -88,7 +88,7 @@ def load_inputs(app, preview_ms):
         if 'license' not in font_paths:
             raise ValueError('font release requires an app-relative font license path')
         font_inputs=font_pack.snapshot_inputs(font_paths)
-        for license_path in (font_paths['license'], font_paths['title_license']):
+        for license_path in font_pack.licenses(font_paths):
             license_text = font_inputs[license_path].decode('utf-8-sig').replace('\r\n','\n').strip().encode('utf-8')
             if license_text not in files['LICENSES.md'].replace(b'\r\n', b'\n'):
                 files['LICENSES.md'] = text_bytes(files['LICENSES.md'].rstrip() + b'\n\n## Font license\n\n'
@@ -300,7 +300,8 @@ def make_release(args):
             if font is not None:
                 for face in font_pack.decode(font)['faces']:
                     report['warnings'].append(
-                        f"Font {face['px']}px: {face['glyph_count']} glyphs, {face['bitmap_bytes']} bitmap bytes")
+                        f"Font family {face['family']} {face['px']}px: {face['glyph_count']} glyphs, "
+                        f"{face['bitmap_bytes']} bitmap bytes")
                 if missing:
                     report['warnings'].append('Font source lacks ' + ', '.join(missing[:40])
                                               + (' ...' if len(missing) > 40 else ''))

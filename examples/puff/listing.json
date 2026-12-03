@@ -13,7 +13,7 @@
     "短按设备按键返回应用大厅；设置里可打开按屏代吹"
   ],
   "publisher_display": "Magie 示例",
-  "release_notes": "应用包自带大厅标题的 24 px 字形。",
+  "release_notes": "应用包自带大厅标题的 28 px 字形。",
   "rights": {
     "status": "unverified",
     "note": "美术、字形和音效由 prepare_assets.py 用代码生成，字形取自本机 Microsoft YaHei；见 LICENSES.md，发布前由发布方确认。"

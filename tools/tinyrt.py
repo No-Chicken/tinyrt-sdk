@@ -108,6 +108,7 @@ def load_manifest(path):
     if 'font' in value:
         if value['font'] is None: raise ValueError('font must be an object')
         font_pack.font_paths(path.parent, value['font'], sources, local_file)
+        value['min_api_level'] = max(value.get('min_api_level', 1), 11)
     if value.get('graphics','immediate') not in ('immediate','raster','framebuffer'):
         raise ValueError('unsupported graphics requirement; use immediate, raster or framebuffer')
     defines=value.get('defines',{})
