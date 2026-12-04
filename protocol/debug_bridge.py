@@ -8,7 +8,6 @@ import struct
 import time
 import zlib
 from collections import deque
-from dataclasses import dataclass, field
 
 MAGIC = b"EEDB"
 VERSION = 1
@@ -18,9 +17,6 @@ DATA_MAX = 4096
 HELLO, STATUS, REBOOT = 0x01, 0x02, 0x03
 TOUCH, TAP, SWIPE = 0x10, 0x11, 0x12
 KEY, GAMEPAD, MOTION = 0x20, 0x21, 0x22
-TEXT_FOCUS, TEXT_COMMIT = 0x23, 0x24
-TEXT_MAX = 256
-_FOCUS_HEADER = struct.Struct("<IBHBH")
 CAPTURE, READ, RELEASE = 0x30, 0x31, 0x32
 UI_TREE, UI_PAGE = 0x40, 0x41
 APP_LIST, APP_LAUNCH, APP_STOP, APP_REMOVE = 0x50, 0x51, 0x52, 0x53
@@ -41,16 +37,6 @@ class EedbError(Exception):
     def __init__(self, status, command):
         super().__init__(f"{command}: {STATUS_NAMES.get(status, status)}")
         self.status = status
-
-
-@dataclass(frozen=True)
-class TextFocus:
-    token: int
-    flags: int
-    max_bytes: int
-    hint: str
-    value_len: int
-    value: bytes = field(repr=False)
 
 
 def encode(msg_type: int, seq: int, payload: bytes = b"") -> bytes:
@@ -212,34 +198,6 @@ class Bridge:
 
     def motion(self, enable, x=0, y=0, z=0):
         self.call(MOTION, struct.pack("<Bhhh", 1 if enable else 0, x, y, z))
-
-    def text_focus(self):
-        try:
-            data = self.call(TEXT_FOCUS)
-        except EedbError as error:
-            if error.status == 7:  # NOT_FOUND: no active input field
-                return None
-            raise
-        if len(data) < _FOCUS_HEADER.size:
-            raise ValueError("invalid TEXT_FOCUS header")
-        token, flags, limit, hint_len, value_len = _FOCUS_HEADER.unpack_from(data)
-        pos = _FOCUS_HEADER.size + hint_len
-        if (not token or not 1 <= limit <= TEXT_MAX or hint_len > 32 or value_len > limit
-                or len(data) != pos + (0 if flags & 1 else value_len)):
-            raise ValueError("invalid TEXT_FOCUS metadata")
-        try:
-            hint = data[_FOCUS_HEADER.size:pos].decode("utf-8")
-            value = data[pos:]
-            value.decode("utf-8")
-        except UnicodeDecodeError:
-            raise ValueError("invalid TEXT_FOCUS encoding") from None
-        return TextFocus(token, flags, limit, hint, value_len, value)
-
-    def text_commit(self, token, value: bytes):
-        if not 1 <= token <= 0xffffffff or len(value) > TEXT_MAX:
-            raise ValueError("invalid TEXT_COMMIT token or byte length")
-        if self.call(TEXT_COMMIT, struct.pack("<IH256s", token, len(value), value)):
-            raise ValueError("invalid TEXT_COMMIT reply")
 
     def mic_batches(self):
         """Keep two reads in flight. Each read pushes the preceding reply to USB."""

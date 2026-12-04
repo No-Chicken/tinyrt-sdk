@@ -1,5 +1,10 @@
 # TinyRT SDK 更新记录
 
+## 0.4.9
+
+- 移除 `tinyrt.py text` 及调试桥的 `text_focus`、`text_commit`。用 USB 数据线填写输入框改用固件仓库的 `esp32/tools/dev/usb_input.py`（需固件 0.4.23 及以上，开发固件与正式固件相同）。
+- `TINYRT_EV_EDIT` 来源 2 改称「USB 数据线」，取值不变。
+
 ## 0.4.8 — Level 11 自带字体
 
 - `font` 新增 `faces`：每个字号可指定字体编号、TTF/OTF 和自己的字符集（`chars` 或 `chars_file`），只存该字号用到的字。`sizes` 可用 12–96 任意字号，最多 16 个字号。

@@ -284,9 +284,6 @@ def main(argv=None):
     logs_cmd=commands.add_parser('logs',help='print application logs from the EEDB debug console')
     logs_cmd.add_argument('--port')
     logs_cmd.add_argument('--seconds',type=float)
-    text_cmd=commands.add_parser('text',help='edit the focused text field through development firmware USB')
-    text_cmd.add_argument('--port',help='USB serial port (default: the only connected board)')
-    text_cmd.add_argument('--stdin',action='store_true',help='submit one UTF-8 line from a private pipe and exit')
     install_cmd=commands.add_parser('install',help='install a package through USB or BLE')
     install_cmd.add_argument('package',type=Path)
     dev_cmd=commands.add_parser('dev',help='build, pack, install and launch an application')
@@ -321,10 +318,6 @@ def main(argv=None):
         elif args.command=='logs':
             import device
             device.print_logs(args.port,seconds=args.seconds)
-            return 0
-        elif args.command=='text':
-            import device
-            device.edit_text(args.port,args.stdin)
             return 0
         elif args.command in ('install','dev'):
             import asyncio
