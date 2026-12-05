@@ -6,7 +6,7 @@
 
 typedef enum { SHOW_ASSISTANT, SHOW_WIFI, SHOW_SETTINGS, SHOW_RESET } screen_t;
 typedef enum { HIT_NONE, HIT_BACK, HIT_ROW1, HIT_ROW2, HIT_ROW3, HIT_FIELD1, HIT_FIELD2,
-               HIT_CONNECT, HIT_CANCEL, HIT_CONFIRM } hit_t;
+               HIT_CONNECT, HIT_CANCEL, HIT_CONFIRM, HIT_EXIT } hit_t;
 
 typedef struct {
     screen_t screen;

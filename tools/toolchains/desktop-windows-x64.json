@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "sdk_version": "0.4.8",
+  "sdk_version": "0.4.10",
   "platform": "windows-x64",
   "engine": "WAMR classic interpreter",
   "wamr_commit": "25bd7eb63e828e4bd242cc9b38d260b4b31c6605",
-  "sha256": "72e2a178d9c96b4c136e518fe1c6324c17bbbefe9c998795113716e910db09f7",
-  "size": 458752,
-  "core_revision": "ebc2b26220faebe8062a3bb5777d8cfe986edbbc",
+  "sha256": "f89bf3e756dc420b252ca597d799d7783bc695cb952265b733aeda8859b6c0f3",
+  "size": 459776,
+  "core_revision": "e3f1352862853fd249059359f344a1b68f5929e9",
   "build_script_sha256": "7e8bd649634b7ea7d78354f594de08cad09561d81695f5ee71c54333d0a8aa7e"
 }

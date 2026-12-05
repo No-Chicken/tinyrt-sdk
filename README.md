@@ -148,6 +148,12 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 **兼容性**：不支持手柄事件的旧固件会拒绝 0x100 并终止应用，重新订阅也无法降级。订阅手柄的应用要求新固件，
 请在 CHANGELOG 与 listing 中注明。桌面预览的事件脚本格式见 [specs/gamepad.md](specs/gamepad.md)。
 
+### 接管边缘触摸（Level 12）
+
+在 `app.json` 中声明 `"min_api_level": 12`。在 `tinyrt_init` 里用 `input_events` 订阅 `TINYRT_INPUT_LIFECYCLE_MASK | TINYRT_INPUT_EDGE_MASK`，需要用户键时一并加上 `TINYRT_INPUT_USER_KEY_MASK`。S31 会将从两侧边缘起手的按下、移动、松开或取消事件按原坐标交给应用。应用可据此打开自己的菜单。未订阅时，边缘内滑沿用系统返回手势。
+
+在菜单的「返回大厅」按钮事件里调用 `app_exit()`。宿主会在回调结束后正常停止本次会话，执行应用提供的 `tinyrt_stop` 清理函数。长按实体用户键也能退出。使用这些接口的应用需要固件 0.4.25 或更新版本。
+
 ## app.json
 
 ```json

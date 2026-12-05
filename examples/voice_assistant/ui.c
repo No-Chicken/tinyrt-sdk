@@ -15,7 +15,8 @@ bool ui_layout(void)
 }
 
 /* 几何布局，绘制与点击判断共用。 */
-enum { ROW_X=83, ROW_W=300, ROW_H=58, ROW1=168, ROW2=238, ROW3=308,
+enum { ROW_X=83, ROW_W=300, ROW_H=58, ROW1=158, ROW2=224, ROW3=290,
+       EXIT_X=138, EXIT_Y=358, EXIT_W=190,
        BTN_Y=306, BTN_H=58, FIELD1=160, FIELD2=226, HINT_Y=288, CONNECT_Y=326 };
 static bool inside(int x,int y,int l,int t,int w,int h){return x>=l&&x<l+w&&y>=t&&y<t+h;}
 
@@ -38,11 +39,12 @@ bool ui_can_go_back(const assistant_view_t *v,const ui_input_t *a)
 }
 hit_t ui_hit(const assistant_view_t *v,const ui_input_t *a,int x,int y)
 {
-    if(ui_can_go_back(v,a)&&inside(x,y,60,88,90,80))return HIT_BACK;
+    if(ui_can_go_back(v,a)&&inside(x,y,60,88,90,70))return HIT_BACK;
     if(a->screen==SHOW_SETTINGS){
         if(inside(x,y,ROW_X,ROW1,ROW_W,ROW_H))return HIT_ROW1;
         if(inside(x,y,ROW_X,ROW2,ROW_W,ROW_H))return HIT_ROW2;
         if(inside(x,y,ROW_X,ROW3,ROW_W,ROW_H))return HIT_ROW3;
+        if(inside(x,y,EXIT_X,EXIT_Y,EXIT_W,BTN_H))return HIT_EXIT;
     }else if(a->screen==SHOW_WIFI){
         if(inside(x,y,ROW_X,FIELD1,ROW_W,ROW_H))return HIT_FIELD1;
         if(inside(x,y,ROW_X,FIELD2,ROW_W,ROW_H))return HIT_FIELD2;
@@ -81,6 +83,7 @@ static void settings(void)
     row(ROW1,"无线网络",WHITE,true);
     row(ROW2,"重新连接",WHITE,true);
     row(ROW3,"重置绑定",DANGER,true);
+    button(EXIT_X,EXIT_Y,EXIT_W,"返回大厅",PANEL,WHITE);
 }
 static void reset(void)
 {

@@ -6,9 +6,9 @@
     "ja": "音声アシスタント",
     "ko": "음성 도우미"
   },
-  "version": 5,
+  "version": 6,
   "abi_version": 1,
-  "min_api_level": 10,
+  "min_api_level": 12,
   "permissions": 7519,
   "memory_pages": 6,
   "budget": 125000,

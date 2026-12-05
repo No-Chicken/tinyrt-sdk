@@ -4,11 +4,11 @@
 #include "tinyrt.h"
 
 /* 交互：
- * - 表情页：按住屏幕 150 ms 后开始收音，松开发送；左滑进入设置；故障时轻点重试。
+ * - 表情页：按住中部 150 ms 后开始收音，松开发送；两侧内滑或中部左滑进入设置。
  * - 用户键：表情页按一下开始收音、再按一下发送；其他页面按一下返回。
  *   系统保留长按用户键退出应用，所以这里不用“按住说话”。
  * - 设置、配网、重置页：左上角返回或右滑返回。 */
-enum { HOLD_MS=150, SLOP=28, SWIPE=70 };
+enum { HOLD_MS=150, SLOP=28, SWIPE=70, EDGE_WIDTH=48, EDGE_SWIPE=60, RADIUS=233 };
 
 static ui_input_t input;
 static uint32_t phase_at, seen_revision, press_at;
@@ -16,7 +16,7 @@ static char initial_edit[65];
 static unsigned initial_length;
 static assistant_phase_t seen_phase;
 static bool dirty, touch_hold, key_hold, pressing, moved;
-static int press_x, press_y;
+static int press_x, press_y, edge_side;
 
 static void clear_initial_edit(void)
 {
@@ -105,6 +105,7 @@ static void tap(int x,int y)
         if(hit==HIT_ROW1)open_wifi();
         else if(hit==HIT_ROW2){assistant_retry();show(SHOW_ASSISTANT);}
         else if(hit==HIT_ROW3)show(SHOW_RESET);
+        else if(hit==HIT_EXIT)app_exit();
     }else if(input.screen==SHOW_RESET){
         if(hit==HIT_CANCEL)show(SHOW_SETTINGS);
         else if(hit==HIT_CONFIRM){assistant_reset();show(SHOW_ASSISTANT);}
@@ -123,6 +124,10 @@ static void tap(int x,int y)
 static void pressed(int x,int y)
 {
     pressing=true;moved=false;press_x=x;press_y=y;press_at=now_ms();
+    int cx=x-RADIUS,cy=y-RADIUS,r2=cx*cx+cy*cy;
+    edge_side=0;
+    if(cx*cx>=cy*cy&&r2>=(RADIUS-EDGE_WIDTH)*(RADIUS-EDGE_WIDTH)&&r2<=RADIUS*RADIUS)
+        edge_side=cx<0?1:-1;
 }
 static void dragged(int x,int y)
 {
@@ -137,8 +142,11 @@ static void released(int x,int y)
     if(touch_hold){set_hold(true,false);return;}
     int dx=x-press_x,dy=y-press_y,ady=dy<0?-dy:dy;
     if(moved){
-        if(input.screen==SHOW_ASSISTANT&&assistant_view()->phase!=ASSISTANT_LISTENING&&
-           dx<-SWIPE&&-dx>ady)show(SHOW_SETTINGS);
+        int inward=dx*edge_side;
+        bool from_edge=inward>EDGE_SWIPE&&inward>2*ady;
+        bool left_swipe=!edge_side&&dx<-SWIPE&&-dx>ady;
+        if((input.screen==SHOW_ASSISTANT&&assistant_view()->phase!=ASSISTANT_LISTENING&&
+            (from_edge||left_swipe))||(input.screen==SHOW_WIFI&&from_edge))show(SHOW_SETTINGS);
         else if(input.screen!=SHOW_ASSISTANT&&dx>SWIPE&&dx>ady)back();
         return;
     }
@@ -147,7 +155,7 @@ static void released(int x,int y)
 /* 按住且没有滑动才开始收音，避免左滑时误触发。 */
 static void hold_check(uint32_t now)
 {
-    if(pressing&&!moved&&!touch_hold&&input.screen==SHOW_ASSISTANT&&
+    if(pressing&&!edge_side&&!moved&&!touch_hold&&input.screen==SHOW_ASSISTANT&&
        assistant_view()->phase==ASSISTANT_READY&&now-press_at>=HOLD_MS)set_hold(true,true);
 }
 static void user_key(bool down)
@@ -175,7 +183,7 @@ static void edit_event(int32_t arg)
 int32_t tinyrt_init(int32_t width,int32_t height)
 {
     if(width!=466||height!=466||!ui_layout()||!face_init())return -1;
-    input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_INPUT_USER_KEY_MASK);
+    if(input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_INPUT_USER_KEY_MASK|TINYRT_INPUT_EDGE_MASK)<0)return -1;
     clock_interval(33);assistant_init();
     seen_phase=assistant_view()->phase;phase_at=now_ms();
     input.screen=seen_phase==ASSISTANT_WIFI?SHOW_WIFI:SHOW_ASSISTANT;

@@ -1,5 +1,9 @@
 # TinyRT SDK 更新记录
 
+## 0.4.10
+
+- API Level 12 增加边缘触摸订阅和应用主动退出接口。语音助手 v6 从两侧边缘向内滑打开设置，菜单底部可返回大厅。
+
 ## 0.4.9
 
 - 移除 `tinyrt.py text` 及调试桥的 `text_focus`、`text_commit`。用 USB 数据线填写输入框改用固件仓库的 `esp32/tools/dev/usb_input.py`（需固件 0.4.23 及以上，开发固件与正式固件相同）。

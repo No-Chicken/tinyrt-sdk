@@ -26,6 +26,18 @@ int32_t acc_send(uint32_t type,const void *src,uint32_t length);
 |---|---|---|---|---|---|
 | `(iii)i` | ACCESSORY (512) | init / event | 4 | type 0x70..0x7f, 0..58 bytes, 间隔 / spacing ≥ 20 ms | 0 成功 / sent；1 限速 / rate limited；−1 发送失败 / I/O failure；−2 未连接 / disconnected；普通参数错误：Level 10 返回 −1，旧包触发 trap / invalid arguments return -1 at Level 10; earlier levels trap |
 
+## `app_exit`
+
+```c
+int32_t app_exit(void);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `()i` | 无 / none (0) | event | 12 | 请求宿主在事件回调结束后正常停止当前应用 / request an orderly stop after the event returns | 0 已受理 / accepted; -1 当前无法退出 / unavailable |
+
+Level 12, event: request orderly exit after this callback. 0 accepted, -1 unavailable.
+
 ## `asset_read`
 
 ```c
@@ -164,7 +176,7 @@ int32_t draw_clear(uint32_t rgb);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–11: 144 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
+| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–12: 144 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
 
 ## `draw_rect`
 
@@ -184,7 +196,7 @@ int32_t draw_rgb565(int32_t x,int32_t y,int32_t w,int32_t h,const uint8_t *pixel
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–11: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–11: 122880 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
+| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–12: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–12: 122880 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
 
 ## `draw_rgb565_scaled`
 
@@ -194,7 +206,7 @@ int32_t draw_rgb565_scaled(int32_t x,int32_t y,int32_t dst_w,int32_t dst_h,int32
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–11: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–11: 122880 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
+| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–12: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–12: 122880 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
 
 ## `draw_round_rect`
 
@@ -518,9 +530,9 @@ int32_t input_events(uint32_t mask);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(i)i` | INPUT (2) | init / event (Level 10) | 1 | 允许掩码 / allowed masks 0x0, 0x38, 0x40, 0x78, 0x80, 0xb8, 0xc0, 0xf8, 0x100, 0x138, 0x140, 0x178, 0x180, 0x1b8, 0x1c0, 0x1f8 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
+| `(i)i` | INPUT (2) | init / event (Level 10) | 1 | 允许掩码 / allowed masks 0x0, 0x38, 0x40, 0x78, 0x80, 0xb8, 0xc0, 0xf8, 0x100, 0x138, 0x140, 0x178, 0x180, 0x1b8, 0x1c0, 0x1f8, 0x200, 0x238, 0x240, 0x278, 0x280, 0x2b8, 0x2c0, 0x2f8, 0x300, 0x338, 0x340, 0x378, 0x380, 0x3b8, 0x3c0, 0x3f8 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
 
-INPUT=2, init and Level 10 event, lifecycle0x38/userkey0x40/motion0x80/gamepad0x100; zero legacy release.
+INPUT=2, init and Level 10 event, lifecycle0x38/userkey0x40/motion0x80/gamepad0x100/edge0x200 (Level 12); zero legacy release.
 
 ## `kv_get`
 
@@ -530,7 +542,7 @@ int32_t kv_get(uint32_t key,int32_t fallback);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–11: 24 | 值或缺省值 / value or fallback；键越界：Level 10 返回 −1，旧包触发 trap |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–12: 24 | 值或缺省值 / value or fallback；键越界：Level 10 返回 −1，旧包触发 trap |
 
 ## `kv_set`
 
@@ -540,7 +552,7 @@ int32_t kv_set(uint32_t key,int32_t value);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–11: 24, i32 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–12: 24, i32 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
 
 ## `link_close`
 
