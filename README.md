@@ -154,6 +154,37 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 
 在菜单的「返回大厅」按钮事件里调用 `app_exit()`。宿主会在回调结束后正常停止本次会话，执行应用提供的 `tinyrt_stop` 清理函数。长按实体用户键也能退出。使用这些接口的应用需要固件 0.4.25 或更新版本。
 
+### 附近徽章直连（Level 13）
+
+两台徽章不经路由器、也不经服务器直接收发数据，适合双人对战、同屏协作这类对延迟敏感的玩法。在 `app.json` 中声明 PEER（8192）权限和 `"min_api_level": 13`，需要固件 0.4.27 或更新版本；在该固件发布之前，网站会把 Level 13 应用标为“等待固件”。底层是 ESP-NOW。
+
+```c
+/* init 或 event：0 为默认 1 号信道，也可选 1、6、11 */
+if (peer_open(0, 0) != 0) {
+    single_player = 1;   /* −2：网站模拟器、旧固件或射频不可用，退回单机 */
+}
+peer_send(TINYRT_PEER_BROADCAST, buf, n); /* 广播给附近运行同一应用的徽章，≤ 1400 字节 */
+
+uint32_t from; int32_t rssi; uint8_t pkt[TINYRT_PEER_MAX_BYTES];
+int32_t len;
+while ((len = peer_recv(&from, &rssi, pkt, sizeof pkt)) >= 0) {
+    /* from 是本次会话的对端编号（1、2…），可用于单播：peer_send(from, ...) */
+}
+```
+
+- **`peer_open` 返回 −2 时退回单机玩法。** 网站模拟器暂不模拟直连，对它不认识的新接口一律返回“不可用”；射频被占用或启动失败时也是 −2。按这个约定写，同一个包在网站模拟器、桌面预览和新旧固件上都能跑。后续 `peer_send`、`peer_recv` 返回 −2 表示射频启动失败，也应同样处理。
+- 只有 `app_id` 相同的应用能互相收到。宿主在每个包前加入 `app_id` 哈希和协议版本，不同应用互不可见。
+- 应用拿到的是会话内的对端编号，不是 MAC 地址。没有配置 Wi-Fi 时，宿主在本次会话使用随机的本地管理 MAC。同一台徽章重新打开应用会得到新编号，请在包里放自己的玩家标识或握手。
+- `peer_open` 立即返回，射频在后台启动，通常不到半秒。启动期间 `peer_send` 返回 1；启动失败时 `peer_send`、`peer_recv` 返回 −2。
+- `peer_send` 返回 0 表示已入队，1 表示忙（启动中、超过每秒 200 包或突发 20 包、发送队列满），可以下一帧再发。空中丢包不会报告，需要可靠送达时自己做确认和重传。`peer_recv` 一次读一包：−3 暂无数据，−4 缓冲区小（包保留）。
+- 会话内最多记住 8 个对端；更多时，最久没出现且未配对的对端编号失效，向它单播返回 −2。
+- `peer_pair(peer, code)` 用双方屏幕上显示的同一配对码（0–999999）派生链路密钥，此后发给该对端的单播会加密，最多 6 个对端。两边都要用同一配对码；码不一致时单播会被丢弃。广播始终不加密。配对码只防路人旁听，不能代替账号级别的安全。
+- 本次运行已用 `wifi_configure` 配置网络时，直连跟随所连 AP 的信道，两台徽章必须连同一个 AP；直连打开期间 `wifi_configure` 返回 −2。没有配网的应用不需要 WIFI_CONFIG 或 NETWORK 权限。
+- 和手机 Magie 输入（BLE 手柄）同时使用时射频分时共享，延迟和丢包会变大，请按实测留余量。
+- 应用退出、崩溃或调用 `peer_close` 时宿主关闭直连并释放射频。
+
+桌面预览用本机 UDP 组播（239.255.77.13:47813，仅回环网卡）模拟直连：在同一台电脑上开两个 `tinyrt-run.exe` 运行同一个 Wasm 即可互发包。`--peer-app` 指定模拟的应用 ID（默认取 Wasm 文件名），`--peer-port` 换端口隔离多组测试，`--peer-off 1` 模拟射频不可用。速率限制按虚拟时间计算，丢包和时序取决于本机。
+
 ## app.json
 
 ```json
@@ -176,7 +207,7 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 | `titles` | 可选。应用大厅的 `zh`、`ja`、`ko` 显示名，使用后最低 Level 为 5。 |
 | `version` | 1..4294967295 的整数；同 ID 的不同包会直接替换旧包并保留存档，设备不要求递增，上架要递增 |
 | `abi_version` | 当前只能为 1 |
-| `permissions` | 位掩码。DRAW=1、INPUT=2、STORAGE=4、CLOCK=8、AUDIO=16、HAPTIC=32、MIC=64、SENSOR=128、SYSTEM=256、ACCESSORY=512、NETWORK=1024、WIFI_CONFIG=2048、REMOTE_INPUT=4096。 |
+| `permissions` | 位掩码。DRAW=1、INPUT=2、STORAGE=4、CLOCK=8、AUDIO=16、HAPTIC=32、MIC=64、SENSOR=128、SYSTEM=256、ACCESSORY=512、NETWORK=1024、WIFI_CONFIG=2048、REMOTE_INPUT=4096、PEER=8192（Level 13）。 |
 | `min_api_level` | 可选。SDK 取此值和导入、权限、字库及翻译要求的最高 Level，基线为 1。 |
 | `graphics` | 可选。immediate、raster 或 framebuffer，默认 immediate。 |
 | `memory_pages` | Level 1–3 为 1..16，Level 4–5 为 1..20。每页为 64 KiB。 |

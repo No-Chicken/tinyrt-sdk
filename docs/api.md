@@ -176,7 +176,7 @@ int32_t draw_clear(uint32_t rgb);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–12: 144 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
+| `(i)i` | DRAW (1) | render | 1 | RGB24, 命令数/帧 / commands per frame — Level 1–3: 128, Level 4–13: 144 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
 
 ## `draw_rect`
 
@@ -196,7 +196,7 @@ int32_t draw_rgb565(int32_t x,int32_t y,int32_t w,int32_t h,const uint8_t *pixel
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–12: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–12: 122880 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
+| `(iiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–13: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–13: 122880 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
 
 ## `draw_rgb565_scaled`
 
@@ -206,7 +206,7 @@ int32_t draw_rgb565_scaled(int32_t x,int32_t y,int32_t dst_w,int32_t dst_h,int32
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–12: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–12: 122880 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
+| `(iiiiiiii)i` | DRAW (1) | render | 1 | RGB565 LE, ≤ 256 × 240 源像素 / source pixels, 图/帧 / images per frame — Level 1–3: 1, Level 4–13: 2, 总字节/帧 / bytes per frame — Level 1–3: 122880, Level 4–13: 122880 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
 
 ## `draw_round_rect`
 
@@ -542,7 +542,7 @@ int32_t kv_get(uint32_t key,int32_t fallback);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–12: 24 | 值或缺省值 / value or fallback；键越界：Level 10 返回 −1，旧包触发 trap |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–13: 24 | 值或缺省值 / value or fallback；键越界：Level 10 返回 −1，旧包触发 trap |
 
 ## `kv_set`
 
@@ -552,7 +552,7 @@ int32_t kv_set(uint32_t key,int32_t value);
 
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
-| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–12: 24, i32 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
+| `(ii)i` | STORAGE (4) | init / event / render / stop | 1 | 槽数 / slots (key starts at 0) — Level 1–3: 16, Level 4–13: 24, i32 | 0 成功 / success；非法阶段或参数：Level 10 返回 −1，旧包触发 trap / invalid stage or value: −1 at Level 10, trap on earlier levels |
 
 ## `link_close`
 
@@ -719,6 +719,56 @@ int32_t opus_encode(const void *pcm,uint32_t pcm_len,void *packet,uint32_t capac
 | Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
 |---|---|---|---|---|---|
 | `(iiii)i` | AUDIO 或 / or MIC (80) | init / event / render | 10 | One PCM16 frame; source and destination must not overlap. Returns packet bytes. Requires AUDIO or MIC. | 0 on open/close, bytes on processing; 1 already open, -1 invalid, -2 unavailable, -4 insufficient output capacity. |
+
+## `peer_close`
+
+```c
+int32_t peer_close(void);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `()i` | PEER (8192) | init / event / render / stop | 13 | 关闭直连并释放射频；应用退出时宿主自动关闭 / close and release the radio; the host also closes on exit | 0；−1 权限不足 / 0, -1 without permission |
+
+## `peer_open`
+
+```c
+int32_t peer_open(uint32_t channel,uint32_t flags);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(ii)i` | PEER (8192) | init / event | 13 | channel 0（默认 1 号）/1/6/11，flags=0；本会话已用 wifi_configure 配置网络时跟随所连 AP 的信道，两台须连同一 AP；射频异步启动 / channel 0 (default 1), 1, 6 or 11; follows the AP channel when this session configured Wi-Fi; radio starts asynchronously | 0 已受理（重复调用相同信道仍为 0）；−1 参数或阶段无效、已用其他信道打开；−2 不可用 / accepted, invalid or already open on another channel, unavailable |
+
+## `peer_pair`
+
+```c
+int32_t peer_pair(uint32_t peer,uint32_t code);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(ii)i` | PEER (8192) | init / event | 13 | peer 1..；code 0..999999，双方屏幕显示同一配对码，派生链路密钥后对该对端的单播加密；最多 6 个加密对端；广播不加密 / derive a link key from a shared code; encrypts unicast to that peer; up to 6 peers; broadcasts stay clear | 0 已设置；−1 参数无效或未打开；−2 对端未知或加密名额已满 / set, invalid or closed, unknown peer or no slot |
+
+## `peer_recv`
+
+```c
+int32_t peer_recv(uint32_t *peer,int32_t *rssi,void *dst,uint32_t capacity);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iiii)i` | PEER (8192) | init / event / render | 13 | 一次一包，只收到同一 app_id 的包；*peer 写入会话内对端编号（1..，不是 MAC），*rssi 写入 dBm；缓冲区 0..65536 bytes / one packet from the same app_id; session-local peer number and RSSI | ≥0 字节数；−3 暂无数据；−4 缓冲区小（包保留）；−1 未打开或参数无效；−2 射频启动失败 / bytes, pending, short buffer (kept), invalid, radio failed |
+
+## `peer_send`
+
+```c
+int32_t peer_send(uint32_t peer,const void *data,uint32_t length);
+```
+
+| Wasm | 权限 / Permission | 阶段 / Stage | since_level | 限额 / Limits | 返回与错误 / Results and errors |
+|---|---|---|---|---|---|
+| `(iii)i` | PEER (8192) | init / event / render | 13 | peer 0 广播，否则为 peer_recv 给出的编号；0..1400 bytes；≤ 200 包/秒，突发 ≤ 20 包 / peer 0 broadcasts; up to 1400 bytes; at most 200 packets/s, bursts of 20 | 0 已入队；1 忙（射频启动中、限速或队列满，可稍后重试）；−1 参数无效或未打开；−2 对端未知或射频启动失败 / queued, busy, invalid, unknown peer or radio failed |
 
 ## `random_u32`
 
