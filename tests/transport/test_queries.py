@@ -144,7 +144,7 @@ class Queries(unittest.IsolatedAsyncioTestCase):
         info=await client.app_info(peer,identity())
         self.assertEqual((info['memory_pages'],info['instruction_budget']),(20,125000))
         self.assertEqual(info['permissions'],4096 | 2048 | 1024 | 64)
-        for offset,kind,value in ((40,'I',8),(44,'B',255),(76,'I',301),(148,'I',2),(152,'I',8192),(156,'I',0),(156,'I',21),(160,'I',0),(160,'I',125001),(164,'I',8),(168,'I',15),(164,'I',0xffffffff),(168,'I',0xffffffff)):
+        for offset,kind,value in ((40,'I',8),(44,'B',255),(76,'I',301),(148,'I',2),(152,'I',16384),(156,'I',0),(156,'I',21),(160,'I',0),(160,'I',125001),(164,'I',8),(168,'I',15),(164,'I',0xffffffff),(168,'I',0xffffffff)):
             with self.subTest(offset=offset):
                 peer=Peer();raw=bytearray(peer.info);struct.pack_into('<'+kind,raw,offset,value);peer.info=raw
                 with self.assertRaises(ValueError):await client.app_info(peer,identity())
