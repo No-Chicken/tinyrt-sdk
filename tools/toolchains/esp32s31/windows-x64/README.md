@@ -17,7 +17,7 @@ if ((Get-FileHash $compiler -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pin.
 if ((Get-Item $compiler).Length -ne $pin.compiler.size) { throw 'Compiler size mismatch' }
 ```
 
-SDK 打包时也会强制核验编译器 SHA-256。版本号相同不代表文件相同；自行重编译的文件不能直接替换这份固定工具。此工具需要 Microsoft Visual C++ v14 x64 运行库，要求见 [SDK README](../../../../README.md)。
+SDK 打包时也会强制核验编译器 SHA-256。版本号相同不代表文件相同；自行重编译的文件不能直接替换这份固定工具。此工具需要 Microsoft Visual C++ v14 x64 运行库，要求见 [开发环境与命令](../../../../docs/getting-started.md)。
 
 编译器源码诊断路径规范化为 `wamr/core/iwasm/aot/aot_intrinsic.c`，provenance 的 `postprocess` 记录原始文件和处理后的摘要、处理范围及脚本身份。此处理保持二进制布局与 AOT 兼容标识不变；发布前须确认生成的 AOT 代码逐字节一致。
 

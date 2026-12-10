@@ -48,7 +48,7 @@ python tools/tinyrt.py release examples/puff --cc path/to/zig.exe
 ```
 
 上传生成的 `release/puff-v<version>-wasm-aot.zip`。该目录位于 `examples/puff/` 下；ZIP 包含应用包、方形封面、真实 WAMR 截图、使用说明、更新记录、内容来源、网站清单和构建报告。
-通用发布命令与前置条件见 [SDK 打包说明](../../README.md#一键生成网站交付-zip)。
+通用发布命令与前置条件见 [发布到社区](../../docs/release.md)。
 
 ## 文件
 
