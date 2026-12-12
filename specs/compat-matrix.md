@@ -20,7 +20,9 @@
 
 固件 0.4.13 的 Wi-Fi 凭据仅在当前应用会话生效。仅使用 NETWORK 的 Level 6 包仍可安装和运行，但 `https_get` 会因没有会话凭据返回 −2。需要联网的应用应升级到 Level 7，声明 WIFI_CONFIG 与 NETWORK，并在启动后提供凭据。应用可以另外声明 STORAGE，自行记住该 `app_id` 的网络。
 
-Level 13 增加附近徽章直连（PEER 权限，ESP-NOW），首个支持固件 0.4.27 尚未发布。网站只按最新已发布固件报告的 api_level 判断兼容，该固件发布前 Level 13 应用显示“等待固件”。`peer_open` 返回 −2 的应用应退回单机，网站模拟器和不支持的环境都走这条路。与 Level 12 使用相同 AOT compat_id。
+固件 0.4.27 首次支持 Level 13 的附近徽章直连（`PEER` 权限，ESP-NOW）。Level 12 和 13 的 AOT `compat_id` 相同，安装器仍会独立检查最低 API Level。要求 Level 13 的包无法安装到只支持 Level 12 的设备上。
+
+网站按最新已发布固件报告的 `api_level` 判断兼容性。若该值低于应用要求，网站会显示“等待固件”。应用已经运行但直连不可用时，可按[联网与附近直连](../docs/guides/network.md#附近徽章直连level-13)中的说明退回单机。
 
 Level 5 增加按包字库、多语言应用名、文本测量和换行、系统状态和 8 KiB 存档。与 Level 4 使用相同 AOT compat_id。
 
