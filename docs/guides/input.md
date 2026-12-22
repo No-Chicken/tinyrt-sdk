@@ -26,9 +26,9 @@ input_events(TINYRT_INPUT_LIFECYCLE_MASK|TINYRT_IN_MOTION|TINYRT_IN_GAMEPAD);
 
 ## 外部文本输入（Level 8）
 
-应用在清单中声明 REMOTE_INPUT（4096），用 `text_prompt` 发布最多四个字段。pogo 外设可直接输入。需要 BLE 时调用 `link_open(TINYRT_LINK_BLE)`，它需要已绑定设备，窗口忙或未绑定时返回 −2。未声明该权限的 Level 8 应用调用 `link_open` 返回 −1。
+应用在清单中声明 REMOTE_INPUT（4096），用 `text_prompt` 发布最多四个字段。pogo 外设和 USB 数据线可直接输入。需要 BLE 时调用 `link_open(TINYRT_LINK_BLE)`，它需要已绑定设备，窗口忙或未绑定时返回 −2。未声明该权限的 Level 8 应用调用 `link_open` 返回 −1。
 
-`TINYRT_EV_TEXT`（14）在 x、y、arg 中给出字段号、UTF-8 字节数与来源（0 pogo，1 BLE）。在该回调中调用 `text_read`，缓冲过短可在回调结束前重试。`TINYRT_EV_LINK`（15）的 x 表示关闭、广播、已认证或会话活动（0～3）。两种事件由权限控制。
+`TINYRT_EV_TEXT`（14）在 x、y、arg 中给出字段号、UTF-8 字节数与来源（0 pogo，1 BLE，2 USB 数据线）。在该回调中调用 `text_read`，缓冲过短可在回调结束前重试。`TINYRT_EV_LINK`（15）的 x 表示关闭、广播、已认证或会话活动（0～3）。两种事件由权限控制。
 
 运行 `python tools/tinyrt.py new my-network --template wifi_input --title "Wi-Fi 输入"` 创建配网项目，清单中的应用 ID 默认取自新目录名。模板包含接受外部输入、设置会话网络和读取 HTTPS 响应的完整流程。详见 [Wi-Fi 输入模板](../../templates/wifi_input/README.md)。
 
